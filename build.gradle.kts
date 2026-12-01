@@ -1,25 +1,25 @@
 plugins {
-    application
-    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.jvm) apply false
 }
 
-kotlin {
-    jvmToolchain(25)
-}
+val libraries = libs
 
-dependencies {
-    testImplementation(platform(libs.junit.bom))
-    testImplementation(libs.junit.jupiter)
-    testRuntimeOnly(libs.junit.platform.launcher)
-}
+subprojects {
+    apply(plugin = "org.jetbrains.kotlin.jvm")
 
-tasks.test {
-    useJUnitPlatform()
-    testLogging {
-        events("passed", "skipped", "failed")
+    extensions.configure<org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension> {
+        jvmToolchain(25)
     }
-}
 
-application {
-    mainClass.set("MainKt")
+
+    dependencies {
+        "testImplementation"(platform(libraries.junit.bom))
+        "testImplementation"(libraries.junit.jupiter)
+        "testRuntimeOnly"(libraries.junit.platform.launcher)
+    }
+
+    tasks.withType<Test>().configureEach {
+        useJUnitPlatform()
+        testLogging { events("passed", "skipped", "failed") }
+    }
 }

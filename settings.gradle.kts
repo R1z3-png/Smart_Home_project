@@ -13,3 +13,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "smart-home"
+include("server", "domain", "infrastructure")
