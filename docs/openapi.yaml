@@ -1,6 +1,7 @@
 openapi: 3.0.3
 info:
   title: Smart Home API
+  description: Each client IP may send up to 60 requests per rolling minute.
   version: '0.1.0'
 servers:
   - url: https://localhost:8080
@@ -35,6 +36,7 @@ paths:
           schema: { type: string }
       requestBody:
         required: true
+        description: JSON body of up to 1048576 bytes.
         content:
           application/json:
             schema: { $ref: '#/components/schemas/PowerState' }

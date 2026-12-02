@@ -1,0 +1,73 @@
+package smarthome.server
+
+import com.fasterxml.jackson.databind.ObjectMapper
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import org.springframework.boot.builder.SpringApplicationBuilder
+import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpRequest
+import java.net.http.HttpResponse
+import java.nio.file.Files
+import java.nio.file.Path
+import java.security.KeyStore
+import javax.net.ssl.SSLContext
+import javax.net.ssl.TrustManagerFactory
+
+class DevicesHttpsTest {
+    @Test
+    fun `authenticated HTTPS updates persist across server restarts`(@TempDir dir: Path) {
+        val store = dir.resolve("test.p12")
+        val keytool = Path.of(System.getProperty("java.home"), "bin", "keytool").toString()
+        val keygen = ProcessBuilder(keytool, "-genkeypair", "-alias", "server", "-storetype", "PKCS12",
+            "-keystore", store.toString(), "-storepass", "test-pass", "-keyalg", "RSA", "-dname", "CN=localhost",
+            "-ext", "SAN=DNS:localhost", "-validity", "1").redirectErrorStream(true).start()
+        val output = keygen.inputStream.bufferedReader().readText()
+        assertEquals(0, keygen.waitFor(), output)
+        val keys = KeyStore.getInstance("PKCS12")
+        Files.newInputStream(store).use { keys.load(it, "test-pass".toCharArray()) }
+        val trust = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(keys) }
+        val tls = SSLContext.getInstance("TLS").apply { init(null, trust.trustManagers, null) }
+        val client = HttpClient.newBuilder().sslContext(tls).build()
+        val json = ObjectMapper()
+        repeat(2) { start ->
+            SpringApplicationBuilder(SmartHomeServer::class.java).run("--server.port=0",
+                "--server.ssl.key-store=${store.toUri()}", "--server.ssl.key-store-password=test-pass",
+                "--home.database=${dir.resolve("home.db")}", "--home.token=test-token").use { context ->
+                val port = (context as ServletWebServerApplicationContext).webServer.port
+                fun request(body: String? = null, id: String = "lamp-1", token: String = "test-token"): HttpResponse<String> {
+                    val path = if (body == null) "/devices" else "/devices/$id/state"
+                    val builder = HttpRequest.newBuilder(URI.create("https://localhost:$port$path"))
+                    if (token.isNotEmpty()) builder.header("Authorization", "Bearer $token")
+                    if (body != null) builder.header("Content-Type", "application/json")
+                        .method("PATCH", HttpRequest.BodyPublishers.ofString(body))
+                    return client.send(builder.build(), HttpResponse.BodyHandlers.ofString())
+                }
+                val devices = request()
+                assertEquals(200, devices.statusCode())
+                val lamp = json.readTree(devices.body()).single()
+                assertEquals("LIGHT", lamp["type"].asText())
+                assertEquals(start == 1, lamp["state"]["on"].booleanValue())
+                if (start == 0) {
+                    val on = """{"on":true}"""
+                    assertEquals(401, request(on, token = "").statusCode())
+                    assertEquals(401, request(on, token = "wrong").statusCode())
+                    for (invalid in listOf("{}", "{", """{"on":"true"}""", """{"on":true,"other":0}""", " ".repeat(1048577))) {
+                        assertEquals(400, request(invalid).statusCode())
+                    }
+                    assertEquals(false, json.readTree(request().body()).single()["state"]["on"].booleanValue())
+                    assertEquals(404, request(on, id = "missing").statusCode())
+                    val updated = request(on)
+                    assertEquals(200, updated.statusCode())
+                    assertTrue(json.readTree(updated.body())["state"]["on"].booleanValue())
+                } else {
+                    repeat(59) { assertEquals(200, request().statusCode()) }
+                    assertEquals(429, request().statusCode())
+                }
+            }
+        }
+    }
+}

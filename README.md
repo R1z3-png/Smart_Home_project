@@ -1,4 +1,4 @@
-﻿# Smart Home
+# Smart Home
 
 Многомодульный Kotlin-бэкенд для Android-приложения «Умный дом».
 
@@ -8,7 +8,7 @@
 | domain | Модели устройств и сценариев, правила их поведения. |
 | infrastructure | Хранение данных, клиенты внешних сервисов и адаптеры устройств. |
 
-В domain реализована виртуальная лампа с управлением питанием. В server находится стартовый пример.
+В domain реализована виртуальная лампа с управлением питанием. [Сервер устройств](docs/server.md) принимает HTTPS-запросы и сохраняет состояние в SQLite.
 
 ## Сборка
 
@@ -18,6 +18,6 @@
 .\gradlew.bat clean build
 ~~~
 
-На Linux или macOS используйте `bash ./gradlew clean build`. Запустить пример в Windows можно командой `.\gradlew.bat :server:run`. GitHub Actions выполняет сборку и тесты при push и создании или обновлении pull request.
+На Linux или macOS используйте `bash ./gradlew clean build`. После настройки HTTPS и токена сервер запускается командой `.\gradlew.bat :server:run`. GitHub Actions выполняет сборку и тесты при push и создании или обновлении pull request.
 
 [Документация проекта](docs/README.md)
