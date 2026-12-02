@@ -1,0 +1,103 @@
+openapi: 3.0.3
+info:
+  title: Smart Home API
+  version: '0.1.0'
+servers:
+  - url: https://localhost:8080
+    description: Local backend
+security:
+  - bearerAuth: []
+paths:
+  /devices:
+    get:
+      operationId: listDevices
+      summary: List virtual devices and their current state
+      responses:
+        '200':
+          description: Device list
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Lamp' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '429': { $ref: '#/components/responses/Error429' }
+        '500': { $ref: '#/components/responses/Error500' }
+  /devices/{id}/state:
+    patch:
+      operationId: setDevicePower
+      summary: Set the desired power state of a virtual lamp
+      description: Repeating a request with the same power state leaves that state unchanged.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PowerState' }
+      responses:
+        '200':
+          description: Device with the updated state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Lamp' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '429': { $ref: '#/components/responses/Error429' }
+        '500': { $ref: '#/components/responses/Error500' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  schemas:
+    Lamp:
+      type: object
+      required: [id, name, roomId, type, state]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        roomId: { type: string }
+        type: { type: string, enum: [LIGHT] }
+        state:
+          $ref: '#/components/schemas/PowerState'
+    PowerState:
+      type: object
+      required: ['on']
+      additionalProperties: false
+      properties:
+        'on': { type: boolean }
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string }
+        message: { type: string }
+  responses:
+    Error400:
+      description: Invalid request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error401:
+      description: Missing or invalid access token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error404:
+      description: Device not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error429:
+      description: Request limit exceeded
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error500:
+      description: Internal server error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
