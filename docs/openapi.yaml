@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Smart Home API
   description: Each client IP may send up to 60 requests per rolling minute.
-  version: '0.2.0'
+  version: '0.3.0'
 servers:
   - url: https://localhost:8080
     description: Local backend
@@ -20,15 +20,15 @@ paths:
             application/json:
               schema:
                 type: array
-                items: { $ref: '#/components/schemas/Lamp' }
+                items: { $ref: '#/components/schemas/Device' }
         '401': { $ref: '#/components/responses/Error401' }
         '429': { $ref: '#/components/responses/Error429' }
         '500': { $ref: '#/components/responses/Error500' }
   /devices/{id}/state:
     patch:
       operationId: setDevicePower
-      summary: Update lamp power and brightness
-      description: Omitted fields retain their values. Brightness can change while off. Zero brightness does not switch power off. Invalid updates leave both fields unchanged.
+      summary: Update virtual device state
+      description: Omitted fields retain their values. Brightness can change while off. Zero brightness does not switch power off. Volume ranges from 0 to 100. Turning off a speaker stops playback and retains volume. PLAYING and PAUSED require power on. Invalid updates leave all fields unchanged.
       parameters:
         - name: id
           in: path
@@ -39,13 +39,13 @@ paths:
         description: JSON body of up to 1048576 bytes.
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/LampStatePatch' }
+            schema: { $ref: '#/components/schemas/DevicePatch' }
       responses:
         '200':
           description: Device with the updated state
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Lamp' }
+              schema: { $ref: '#/components/schemas/Device' }
         '400': { $ref: '#/components/responses/Error400' }
         '401': { $ref: '#/components/responses/Error401' }
         '404': { $ref: '#/components/responses/Error404' }
@@ -84,6 +84,86 @@ components:
       properties:
         'on': { type: boolean }
         brightness: { $ref: '#/components/schemas/Brightness' }
+    Device:
+      oneOf:
+        - { $ref: '#/components/schemas/Lamp' }
+        - { $ref: '#/components/schemas/Relay' }
+        - { $ref: '#/components/schemas/Television' }
+        - { $ref: '#/components/schemas/Speaker' }
+      discriminator:
+        propertyName: type
+        mapping:
+          LIGHT: '#/components/schemas/Lamp'
+          RELAY: '#/components/schemas/Relay'
+          TV: '#/components/schemas/Television'
+          SPEAKER: '#/components/schemas/Speaker'
+    DevicePatch:
+      description: Fields must belong to the addressed device. Omitted values are preserved.
+      anyOf:
+        - { $ref: '#/components/schemas/LampStatePatch' }
+        - { $ref: '#/components/schemas/RelayPatch' }
+        - { $ref: '#/components/schemas/TelevisionPatch' }
+        - { $ref: '#/components/schemas/SpeakerPatch' }
+    Relay:
+      type: object
+      required: [id, name, roomId, type, state]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        roomId: { type: string }
+        type: { type: string, enum: [RELAY] }
+        state:
+          allOf:
+            - { $ref: '#/components/schemas/RelayPatch' }
+            - type: object
+              required: ['on']
+    RelayPatch:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        'on': { type: boolean }
+    Television:
+      type: object
+      required: [id, name, roomId, type, state]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        roomId: { type: string }
+        type: { type: string, enum: [TV] }
+        state:
+          allOf:
+            - { $ref: '#/components/schemas/TelevisionPatch' }
+            - type: object
+              required: ['on', volume]
+    TelevisionPatch:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        'on': { type: boolean }
+        volume: { type: integer, minimum: 0, maximum: 100 }
+    Speaker:
+      type: object
+      required: [id, name, roomId, type, state]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        roomId: { type: string }
+        type: { type: string, enum: [SPEAKER] }
+        state:
+          allOf:
+            - { $ref: '#/components/schemas/SpeakerPatch' }
+            - type: object
+              required: ['on', volume, playback]
+    SpeakerPatch:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        'on': { type: boolean }
+        volume: { type: integer, minimum: 0, maximum: 100 }
+        playback: { type: string, enum: [STOPPED, PLAYING, PAUSED] }
     Error:
       type: object
       required: [code, message]

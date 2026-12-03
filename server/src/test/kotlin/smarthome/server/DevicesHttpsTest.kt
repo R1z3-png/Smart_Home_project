@@ -48,18 +48,43 @@ class DevicesHttpsTest {
                 }
                 val devices = request()
                 assertEquals(200, devices.statusCode())
-                val lamp = json.readTree(devices.body()).single()
+                val lamp = json.readTree(devices.body()).single { it["type"].asText() == "LIGHT" }
                 assertEquals("LIGHT", lamp["type"].asText())
                 assertEquals(start == 1, lamp["state"]["on"].booleanValue())
                 assertEquals(if (start == 0) 100 else 40, lamp["state"]["brightness"].intValue())
+                val states = json.readTree(devices.body()).associate { it["type"].asText() to it["state"] }
+                assertEquals(setOf("LIGHT", "RELAY", "TV", "SPEAKER"), states.keys)
+                assertEquals(start == 1, states.getValue("RELAY")["on"].booleanValue())
+                assertEquals(if (start == 0) 0 else 100, states.getValue("TV")["volume"].intValue())
+                assertEquals("STOPPED", states.getValue("SPEAKER")["playback"].textValue())
+                assertEquals(if (start == 0) 0 else 35, states.getValue("SPEAKER")["volume"].intValue())
+                assertEquals(false, states.getValue("SPEAKER")["on"].booleanValue())
                 if (start == 0) {
+                    assertEquals(200, request("""{"on":true}""", "relay-1").statusCode())
+                    assertEquals(400, request("""{"on":false,"volume":40}""", "relay-1").statusCode())
+                    assertEquals(200, request("""{"volume":100}""", "tv-1").statusCode())
+                    assertEquals(400, request("""{"volume":101}""", "tv-1").statusCode())
+                    assertEquals(400, request("""{"volume":20,"playback":"PAUSED"}""", "tv-1").statusCode())
+                    assertEquals(200, request("""{"on":true,"volume":35,"playback":"PLAYING"}""", "speaker-1").statusCode())
+                    val paused = request("""{"playback":"PAUSED"}""", "speaker-1")
+                    assertEquals(200, paused.statusCode())
+                    assertEquals(35, json.readTree(paused.body())["state"]["volume"].intValue())
+                    assertEquals(200, request("""{"on":false}""", "speaker-1").statusCode())
+                    for (invalid in listOf("PLAYING", "PAUSED")) {
+                        assertEquals(400, request("""{"volume":99,"playback":"$invalid"}""", "speaker-1").statusCode())
+                    }
+                    val poweredOn = request("""{"on":true}""", "speaker-1")
+                    assertEquals("STOPPED", json.readTree(poweredOn.body())["state"]["playback"].textValue())
+                    assertEquals(200, request("""{"on":false}""", "speaker-1").statusCode())
+                    assertEquals(400, request("""{"playback":"INVALID"}""", "speaker-1").statusCode())
+                    assertEquals(400, request("""{"volume":10}""", "lamp-1").statusCode())
                     val on = """{"on":true}"""
                     assertEquals(401, request(on, token = "").statusCode())
                     assertEquals(401, request(on, token = "wrong").statusCode())
                     for (invalid in listOf("{}", "{", """{"on":"true"}""", """{"on":true,"other":0}""", " ".repeat(1048577))) {
                         assertEquals(400, request(invalid).statusCode())
                     }
-                    assertEquals(false, json.readTree(request().body()).single()["state"]["on"].booleanValue())
+                    assertEquals(false, json.readTree(request().body()).single { it["type"].asText() == "LIGHT" }["state"]["on"].booleanValue())
                     assertEquals(404, request(on, id = "missing").statusCode())
                     fun patch(body: String, expectedOn: Boolean, expectedBrightness: Int) {
                         val response = request(body)
@@ -72,7 +97,7 @@ class DevicesHttpsTest {
                     for (invalid in listOf("101", "-1", "4294967296", "0.5", "null", "\"40\"")) {
                         assertEquals(400, request("""{"on":true,"brightness":$invalid}""").statusCode())
                     }
-                    val unchanged = json.readTree(request().body()).single()["state"]
+                    val unchanged = json.readTree(request().body()).single { it["type"].asText() == "LIGHT" }["state"]
                     assertEquals(false, unchanged["on"].booleanValue())
                     assertEquals(40, unchanged["brightness"].intValue())
                     patch("""{"on":true,"brightness":0}""", true, 0)

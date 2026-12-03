@@ -4,16 +4,16 @@ import org.springframework.boot.autoconfigure.SpringBootApplication
 import org.springframework.boot.runApplication
 import org.springframework.context.annotation.Bean
 import org.springframework.beans.factory.annotation.Value
-import smarthome.infrastructure.SqliteLampRepository
+import smarthome.infrastructure.SqliteDeviceRepository
 import java.nio.file.Files
 import java.nio.file.Path
 
 @SpringBootApplication(proxyBeanMethods = false)
 class SmartHomeServer {
     @Bean
-    fun lamps(@Value("\${home.database}") file: Path): SqliteLampRepository {
+    fun devices(@Value("\${home.database}") file: Path): SqliteDeviceRepository {
         Files.createDirectories(file.toAbsolutePath().parent)
-        return SqliteLampRepository(file)
+        return SqliteDeviceRepository(file)
     }
 }
 
