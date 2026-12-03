@@ -13,11 +13,11 @@ import smarthome.infrastructure.SqliteLampRepository
 import java.sql.SQLException
 import org.slf4j.LoggerFactory
 
-data class PowerState(val on: Boolean)
-data class Light(val id: String, val name: String, val roomId: String, val state: PowerState) {
+data class LampState(val on: Boolean, val brightness: Int)
+data class Light(val id: String, val name: String, val roomId: String, val state: LampState) {
     val type = "LIGHT"
 }
-private fun Lamp.response() = Light(id, name, roomId, PowerState(on))
+private fun Lamp.response() = Light(id, name, roomId, LampState(on, brightness))
 
 @RestController
 @RequestMapping("/devices", produces = [MediaType.APPLICATION_JSON_VALUE])
@@ -29,14 +29,21 @@ class DeviceController(private val lamps: SqliteLampRepository) {
     fun list() = lamps.list().map { it.response() }
 
     @PatchMapping("/{id}/state", consumes = [MediaType.APPLICATION_JSON_VALUE])
-    fun setPower(@PathVariable("id") id: String, request: HttpServletRequest): Light {
+    fun updateState(@PathVariable("id") id: String, request: HttpServletRequest): Light {
         val maxBytes = 1024 * 1024
         val body = request.inputStream.readNBytes(maxBytes + 1)
         if (body.size > maxBytes) throw InvalidState()
         val json = reader.readTree(body)
-        val power = json?.get("on")
-        if (json == null || !json.isObject || json.size() != 1 || power?.isBoolean != true) throw InvalidState()
-        return lamps.setPower(id, power.booleanValue())?.response() ?: throw UnknownDevice()
+        if (json == null || !json.isObject || json.isEmpty ||
+            json.fieldNames().asSequence().any { it != "on" && it != "brightness" }) throw InvalidState()
+
+        val power = json.get("on")
+        val brightness = json.get("brightness")
+        if (power != null && !power.isBoolean) throw InvalidState()
+        if (brightness != null && (!brightness.isIntegralNumber || !brightness.canConvertToInt() ||
+                brightness.intValue() !in 0..100)) throw InvalidState()
+
+        return lamps.updateState(id, power?.booleanValue(), brightness?.intValue())?.response() ?: throw UnknownDevice()
     }
 }
 
@@ -48,7 +55,7 @@ data class ApiError(val code: String, val message: String)
 class DeviceErrors {
     @ExceptionHandler(InvalidState::class, com.fasterxml.jackson.core.JsonProcessingException::class,
         org.springframework.web.HttpMediaTypeNotSupportedException::class)
-    fun invalid() = ResponseEntity.badRequest().body(ApiError("INVALID_STATE", "Expected JSON with a boolean on field"))
+    fun invalid() = ResponseEntity.badRequest().body(ApiError("INVALID_STATE", "Expected on (boolean), brightness (integer 0-100), or both"))
 
     @ExceptionHandler(UnknownDevice::class)
     fun missing() = ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiError("DEVICE_NOT_FOUND", "Device not found"))

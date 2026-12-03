@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Smart Home API
   description: Each client IP may send up to 60 requests per rolling minute.
-  version: '0.1.0'
+  version: '0.2.0'
 servers:
   - url: https://localhost:8080
     description: Local backend
@@ -27,8 +27,8 @@ paths:
   /devices/{id}/state:
     patch:
       operationId: setDevicePower
-      summary: Set the desired power state of a virtual lamp
-      description: Repeating a request with the same power state leaves that state unchanged.
+      summary: Update lamp power and brightness
+      description: Omitted fields retain their values. Brightness can change while off. Zero brightness does not switch power off. Invalid updates leave both fields unchanged.
       parameters:
         - name: id
           in: path
@@ -39,7 +39,7 @@ paths:
         description: JSON body of up to 1048576 bytes.
         content:
           application/json:
-            schema: { $ref: '#/components/schemas/PowerState' }
+            schema: { $ref: '#/components/schemas/LampStatePatch' }
       responses:
         '200':
           description: Device with the updated state
@@ -64,13 +64,26 @@ components:
         roomId: { type: string }
         type: { type: string, enum: [LIGHT] }
         state:
-          $ref: '#/components/schemas/PowerState'
-    PowerState:
+          $ref: '#/components/schemas/LampState'
+    LampState:
       type: object
-      required: ['on']
+      required: ['on', brightness]
       additionalProperties: false
       properties:
         'on': { type: boolean }
+        brightness: { $ref: '#/components/schemas/Brightness' }
+    Brightness:
+      type: integer
+      minimum: 0
+      maximum: 100
+      description: Brightness percentage. New lamps start at 100.
+    LampStatePatch:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        'on': { type: boolean }
+        brightness: { $ref: '#/components/schemas/Brightness' }
     Error:
       type: object
       required: [code, message]

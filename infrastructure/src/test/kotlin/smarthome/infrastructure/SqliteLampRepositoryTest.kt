@@ -27,6 +27,21 @@ class SqliteLampRepositoryTest {
     }
 
     @Test
+    fun `existing lamp gains full brightness and retains power`() {
+        val file = directory.resolve("legacy.db")
+        java.sql.DriverManager.getConnection("jdbc:sqlite:$file").use { db ->
+            db.createStatement().use { sql ->
+                sql.execute("CREATE TABLE lamps (id TEXT PRIMARY KEY, name TEXT, room_id TEXT, is_on INTEGER)")
+                sql.execute("INSERT INTO lamps VALUES ('lamp-1', 'Original', 'room-1', 1)")
+            }
+        }
+        val migrated = SqliteLampRepository(file).list().single()
+        assertEquals("Original", migrated.name)
+        assertEquals(true, migrated.on)
+        assertEquals(100, migrated.brightness)
+    }
+
+    @Test
     fun `unknown device leaves stored lamps unchanged`() {
         val repository = SqliteLampRepository(directory.resolve("home.db"))
         val before = repository.list()

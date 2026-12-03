@@ -51,6 +51,7 @@ class DevicesHttpsTest {
                 val lamp = json.readTree(devices.body()).single()
                 assertEquals("LIGHT", lamp["type"].asText())
                 assertEquals(start == 1, lamp["state"]["on"].booleanValue())
+                assertEquals(if (start == 0) 100 else 40, lamp["state"]["brightness"].intValue())
                 if (start == 0) {
                     val on = """{"on":true}"""
                     assertEquals(401, request(on, token = "").statusCode())
@@ -60,6 +61,23 @@ class DevicesHttpsTest {
                     }
                     assertEquals(false, json.readTree(request().body()).single()["state"]["on"].booleanValue())
                     assertEquals(404, request(on, id = "missing").statusCode())
+                    fun patch(body: String, expectedOn: Boolean, expectedBrightness: Int) {
+                        val response = request(body)
+                        assertEquals(200, response.statusCode())
+                        val state = json.readTree(response.body())["state"]
+                        assertEquals(expectedOn, state["on"].booleanValue())
+                        assertEquals(expectedBrightness, state["brightness"].intValue())
+                    }
+                    patch("""{"brightness":40}""", false, 40)
+                    for (invalid in listOf("101", "-1", "4294967296", "0.5", "null", "\"40\"")) {
+                        assertEquals(400, request("""{"on":true,"brightness":$invalid}""").statusCode())
+                    }
+                    val unchanged = json.readTree(request().body()).single()["state"]
+                    assertEquals(false, unchanged["on"].booleanValue())
+                    assertEquals(40, unchanged["brightness"].intValue())
+                    patch("""{"on":true,"brightness":0}""", true, 0)
+                    patch("""{"brightness":100}""", true, 100)
+                    patch("""{"on":false,"brightness":40}""", false, 40)
                     val updated = request(on)
                     assertEquals(200, updated.statusCode())
                     assertTrue(json.readTree(updated.body())["state"]["on"].booleanValue())

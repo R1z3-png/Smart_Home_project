@@ -28,6 +28,9 @@ Start-Process powershell.exe -ArgumentList '-NoExit', '-Command', '.\gradlew.bat
 ~~~powershell
 curl.exe --cacert "$dir/server.pem" -H "Authorization: Bearer $env:SMART_HOME_TOKEN" https://localhost:8080/devices
 '{"on":true}' | curl.exe --cacert "$dir/server.pem" -H "Authorization: Bearer $env:SMART_HOME_TOKEN" -H "Content-Type: application/json" -X PATCH --data-binary '@-' https://localhost:8080/devices/lamp-1/state
+'{"brightness":40}' | curl.exe --cacert "$dir/server.pem" -H "Authorization: Bearer $env:SMART_HOME_TOKEN" -H "Content-Type: application/json" -X PATCH --data-binary '@-' https://localhost:8080/devices/lamp-1/state
 ~~~
+
+Яркость задаётся целым числом от 0 до 100 и сохраняется при выключении. Можно изменить оба поля одним запросом, например `{"on":true,"brightness":40}`. Если поле пропущено, его значение сохраняется. При недопустимом значении сервер отклоняет весь запрос.
 
 SQLite по умолчанию использует файл `~/.smart-home/home.db`. Путь можно задать переменной `SMART_HOME_DB`. Перезапуск с тем же файлом сохраняет состояние. По умолчанию сервер слушает 127.0.0.1:8080. Для телефона задайте `SMART_HOME_BIND` равным адресу домашнего Wi-Fi-интерфейса ПК, выпустите сертификат с этим IP или DNS в SAN и настройте доверие клиента к сертификату. Закрытый ключ и токен храните вне репозитория.
