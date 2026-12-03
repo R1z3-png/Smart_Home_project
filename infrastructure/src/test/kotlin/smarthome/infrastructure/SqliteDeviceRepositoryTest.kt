@@ -26,6 +26,38 @@ class SqliteDeviceRepositoryTest {
     }
 
     @Test
+    fun `wide devices table is split and type-specific state survives reopening`() {
+        sql { db ->
+            db.execute("CREATE TABLE devices (id TEXT PRIMARY KEY, name TEXT, room_id TEXT, type TEXT, is_on INTEGER, brightness INTEGER, volume INTEGER, playback TEXT)")
+            db.execute("""
+                INSERT INTO devices VALUES
+                    ('lamp-1','Desk','room-1','LIGHT',1,27,NULL,NULL),
+                    ('tv-1','Screen','room-1','TV',0,NULL,74,NULL),
+                    ('speaker-1','Music','room-1','SPEAKER',1,NULL,53,'PAUSED'),
+                    ('relay-1','Switch','room-1','RELAY',1,NULL,NULL,NULL)
+            """.trimIndent())
+        }
+        val expected = listOf(
+            Lamp("lamp-1", "Desk", "room-1", true, 27),
+            Relay("relay-1", "Switch", "room-1", true),
+            Speaker("speaker-1", "Music", "room-1", true, 53, Playback.PAUSED),
+            Television("tv-1", "Screen", "room-1", false, 74)
+        )
+        repeat(2) { assertEquals(expected, SqliteDeviceRepository(file).list()) }
+        sql { db ->
+            db.execute("PRAGMA foreign_keys = ON")
+            db.executeQuery("SELECT name FROM pragma_table_info('devices')").use { rows ->
+                assertEquals(setOf("id", "name", "room_id", "type", "is_on"), buildSet {
+                    while (rows.next()) add(rows.getString(1))
+                })
+            }
+            assertThrows(SQLException::class.java) {
+                db.execute("INSERT INTO light_state(device_id,brightness) VALUES ('relay-1',100)")
+            }
+        }
+    }
+
+    @Test
     fun `migration preserves devices and removes old tables only after copying`() {
         legacyTables(true)
         sql { it.execute("INSERT INTO appliances VALUES ('speaker-1','Music','room-1','SPEAKER',0,37,'PLAYING')") }
