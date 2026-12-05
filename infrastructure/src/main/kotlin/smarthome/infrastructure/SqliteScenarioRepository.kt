@@ -1,5 +1,8 @@
 package smarthome.infrastructure
 
+import com.fasterxml.jackson.annotation.JsonInclude
+import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
+import com.fasterxml.jackson.module.kotlin.readValue
 import smarthome.domain.*
 import java.nio.file.Path
 import java.sql.DriverManager
@@ -9,23 +12,11 @@ import java.util.UUID
 class SqliteScenarioRepository(databaseFile: Path, private val devices: SqliteDeviceRepository) {
     private val url = "jdbc:sqlite:${databaseFile.toAbsolutePath()}"
 
+    private val json = jacksonObjectMapper().setSerializationInclusion(JsonInclude.Include.NON_NULL)
+
     init {
         writeTransaction(url) { sql ->
-            sql.execute("""
-                CREATE TABLE IF NOT EXISTS scenarios (
-                    id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL, type TEXT NOT NULL,
-                    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
-                )
-            """.trimIndent())
-            sql.execute("""
-                CREATE TABLE IF NOT EXISTS scenario_actions (
-                    scenario_id TEXT NOT NULL REFERENCES scenarios(id) ON DELETE CASCADE,
-                    position INTEGER NOT NULL, action_type TEXT NOT NULL CHECK(action_type = 'DEVICE_STATE'),
-                    device_id TEXT NOT NULL REFERENCES devices(id),
-                    power INTEGER, brightness INTEGER, volume INTEGER, playback TEXT,
-                    PRIMARY KEY (scenario_id, position)
-                )
-            """.trimIndent())
+            initializeScenarioSchema(sql)
         }
     }
 
@@ -41,8 +32,8 @@ class SqliteScenarioRepository(databaseFile: Path, private val devices: SqliteDe
             it.executeUpdate()
         }
         sql.connection.prepareStatement("""
-            INSERT INTO scenario_actions (scenario_id, position, action_type, device_id, power, brightness, volume, playback)
-            VALUES (?, ?, 'DEVICE_STATE', ?, ?, ?, ?, ?)
+            INSERT INTO scenario_actions (scenario_id, position, action_type, device_id, parameters)
+            VALUES (?, ?, 'DEVICE_STATE', ?, ?)
         """.trimIndent()).use { insert ->
             actions.forEachIndexed { index, action ->
                 val device = devices.find(sql.connection, action.deviceId) ?: throw InvalidScenario("Unknown device: ${action.deviceId}")
@@ -50,10 +41,7 @@ class SqliteScenarioRepository(databaseFile: Path, private val devices: SqliteDe
                 insert.setString(1, scenario.id)
                 insert.setInt(2, index)
                 insert.setString(3, action.deviceId)
-                insert.setObject(4, action.state.on)
-                insert.setObject(5, action.state.brightness)
-                insert.setObject(6, action.state.volume)
-                insert.setString(7, action.state.playback?.name)
+                insert.setString(4, json.writeValueAsString(action.state))
                 insert.executeUpdate()
             }
         }
@@ -62,7 +50,7 @@ class SqliteScenarioRepository(databaseFile: Path, private val devices: SqliteDe
 
     fun find(id: String): Scenario? = DriverManager.getConnection(url).use { db ->
         db.prepareStatement("""
-            SELECT s.name, s.type, a.device_id, a.power, a.brightness, a.volume, a.playback
+            SELECT s.name, s.type, a.device_id, a.parameters
             FROM scenarios s JOIN scenario_actions a ON a.scenario_id = s.id
             WHERE s.id = ? ORDER BY a.position
         """.trimIndent()).use { sql ->
@@ -73,12 +61,7 @@ class SqliteScenarioRepository(databaseFile: Path, private val devices: SqliteDe
                 val type = ScenarioType.valueOf(rows.getString("type"))
                 val actions = buildList {
                     do {
-                        val state = DeviceUpdate(
-                            on = rows.getObject("power")?.let { rows.getBoolean("power") },
-                            brightness = rows.getObject("brightness") as Int?,
-                            volume = rows.getObject("volume") as Int?,
-                            playback = rows.getString("playback")?.let(Playback::valueOf)
-                        )
+                        val state = json.readValue<DeviceUpdate>(rows.getString("parameters"))
                         add(ScenarioAction(rows.getString("device_id"), state))
                     } while (rows.next())
                 }
