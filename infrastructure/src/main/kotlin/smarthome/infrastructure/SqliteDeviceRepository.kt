@@ -4,7 +4,7 @@ import smarthome.domain.*
 import java.nio.file.Path
 import java.sql.DriverManager
 import java.sql.ResultSet
-import java.sql.Statement
+import java.sql.Connection
 
 class SqliteDeviceRepository(databaseFile: Path) {
     private val url = "jdbc:sqlite:${databaseFile.toAbsolutePath()}"
@@ -18,22 +18,7 @@ class SqliteDeviceRepository(databaseFile: Path) {
     """.trimIndent()
 
     init {
-        writeTransaction(::initializeDeviceSchema)
-    }
-
-    private fun <T> writeTransaction(block: (Statement) -> T): T = DriverManager.getConnection(url).use { db ->
-        db.createStatement().use { sql ->
-            sql.execute("PRAGMA foreign_keys = ON") // проверка связки комнаты и устройства в ней
-            sql.execute("BEGIN IMMEDIATE")
-            try {
-                val result = block(sql)
-                sql.execute("COMMIT")
-                result
-            } catch (error: Exception) {
-                sql.execute("ROLLBACK") // при exception отменяем результат всей транзакции
-                throw error
-            }
-        }
+        writeTransaction(url, ::initializeDeviceSchema)
     }
 
     fun list(): List<VirtualDevice> = DriverManager.getConnection(url).use { db ->
@@ -44,12 +29,9 @@ class SqliteDeviceRepository(databaseFile: Path) {
         }
     }
 
-    fun updateState(id: String, patch: DeviceUpdate): VirtualDevice? = writeTransaction { transaction ->
+    fun updateState(id: String, patch: DeviceUpdate): VirtualDevice? = writeTransaction(url) { transaction ->
         val db = transaction.connection
-        val current = db.prepareStatement("$selectDevices WHERE d.id = ?").use { sql ->
-            sql.setString(1, id)
-            sql.executeQuery().use { if (it.next()) it.toDevice() else null }
-        } ?: return@writeTransaction null
+        val current = find(db, id) ?: return@writeTransaction null
         val updated = patch.applyTo(current)
         db.prepareStatement("UPDATE devices SET is_on = ? WHERE id = ?").use { sql ->
             sql.setBoolean(1, updated.on)
@@ -77,6 +59,11 @@ class SqliteDeviceRepository(databaseFile: Path) {
         }
         updated
     }
+
+    internal fun find(db: Connection, id: String): VirtualDevice? = db.prepareStatement("$selectDevices WHERE d.id = ?").use { sql ->
+            sql.setString(1, id)
+            sql.executeQuery().use { if (it.next()) it.toDevice() else null }
+        }
 
     private fun ResultSet.toDevice(): VirtualDevice {
         val id = getString("id")

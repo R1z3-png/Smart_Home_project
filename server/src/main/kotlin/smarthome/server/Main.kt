@@ -5,11 +5,16 @@ import org.springframework.boot.runApplication
 import org.springframework.context.annotation.Bean
 import org.springframework.beans.factory.annotation.Value
 import smarthome.infrastructure.SqliteDeviceRepository
+import smarthome.infrastructure.SqliteScenarioRepository
 import java.nio.file.Files
 import java.nio.file.Path
 
 @SpringBootApplication(proxyBeanMethods = false)
 class SmartHomeServer {
+    @Bean
+    fun scenarios(@Value("\${home.database}") file: Path, devices: SqliteDeviceRepository) =
+        SqliteScenarioRepository(file, devices)
+
     @Bean
     fun devices(@Value("\${home.database}") file: Path): SqliteDeviceRepository {
         Files.createDirectories(file.toAbsolutePath().parent)

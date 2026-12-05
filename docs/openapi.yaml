@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Smart Home API
   description: Each client IP may send up to 60 requests per rolling minute.
-  version: '0.3.0'
+  version: '0.4.0'
 servers:
   - url: https://localhost:8080
     description: Local backend
@@ -47,6 +47,46 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Device' }
         '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '429': { $ref: '#/components/responses/Error429' }
+        '500': { $ref: '#/components/responses/Error500' }
+  /scenarios:
+    post:
+      operationId: createScenario
+      summary: Save a user scenario without executing its actions
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateScenario' }
+      responses:
+        '201':
+          description: Saved scenario
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Scenario' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '429': { $ref: '#/components/responses/Error429' }
+        '500': { $ref: '#/components/responses/Error500' }
+  /scenarios/{id}:
+    get:
+      operationId: getScenario
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Scenario with actions in execution order
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Scenario' }
         '401': { $ref: '#/components/responses/Error401' }
         '404': { $ref: '#/components/responses/Error404' }
         '429': { $ref: '#/components/responses/Error429' }
@@ -164,6 +204,35 @@ components:
         'on': { type: boolean }
         volume: { type: integer, minimum: 0, maximum: 100 }
         playback: { type: string, enum: [STOPPED, PLAYING, PAUSED] }
+    CreateScenario:
+      type: object
+      required: [name, actions]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, pattern: '\S' }
+        actions:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/ScenarioAction' }
+    Scenario:
+      type: object
+      required: [id, name, type, actions]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string, enum: [USER, PREDEFINED] }
+        name: { type: string, minLength: 1, pattern: '\S' }
+        actions:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/ScenarioAction' }
+    ScenarioAction:
+      type: object
+      required: [type, deviceId, state]
+      additionalProperties: false
+      properties:
+        type: { type: string, enum: [DEVICE_STATE] }
+        deviceId: { type: string, minLength: 1 }
+        state: { $ref: '#/components/schemas/DevicePatch' }
     Error:
       type: object
       required: [code, message]
@@ -182,7 +251,7 @@ components:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }
     Error404:
-      description: Device not found
+      description: Resource not found
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

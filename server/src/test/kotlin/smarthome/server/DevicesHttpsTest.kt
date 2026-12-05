@@ -33,6 +33,7 @@ class DevicesHttpsTest {
         val tls = SSLContext.getInstance("TLS").apply { init(null, trust.trustManagers, null) }
         val client = HttpClient.newBuilder().sslContext(tls).build()
         val json = ObjectMapper()
+        lateinit var savedScenario: com.fasterxml.jackson.databind.JsonNode
         repeat(2) { start ->
             SpringApplicationBuilder(SmartHomeServer::class.java).run("--server.port=0",
                 "--server.ssl.key-store=${store.toUri()}", "--server.ssl.key-store-password=test-pass",
@@ -45,6 +46,34 @@ class DevicesHttpsTest {
                     if (body != null) builder.header("Content-Type", "application/json")
                         .method("PATCH", HttpRequest.BodyPublishers.ofString(body))
                     return client.send(builder.build(), HttpResponse.BodyHandlers.ofString())
+                }
+                fun scenarioRequest(path: String, body: String? = null): HttpResponse<String> {
+                    val builder = HttpRequest.newBuilder(URI.create("https://localhost:$port$path"))
+                        .header("Authorization", "Bearer test-token")
+                    if (body != null) builder.header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(body))
+                    return client.send(builder.build(), HttpResponse.BodyHandlers.ofString())
+                }
+                if (start == 0) {
+                    val body = """
+                        {"name":"Evening","actions":[
+                            {"type":"DEVICE_STATE","deviceId":"lamp-1","state":{"on":true,"brightness":20}},
+                            {"type":"DEVICE_STATE","deviceId":"tv-1","state":{"volume":35}}
+                        ]}
+                    """.trimIndent()
+                    val created = scenarioRequest("/scenarios", body)
+                    assertEquals(201, created.statusCode())
+                    savedScenario = json.readTree(created.body())
+                    assertEquals("USER", savedScenario["type"].asText())
+                    assertEquals(json.readTree(body)["actions"], savedScenario["actions"])
+                    assertEquals("/scenarios/" + savedScenario["id"].asText(), created.headers().firstValue("Location").get())
+                    assertEquals(400, scenarioRequest("/scenarios", body.replace("tv-1", "relay-1")).statusCode())
+                    assertEquals(400, scenarioRequest("/scenarios", body.replace("tv-1", "missing")).statusCode())
+                    assertEquals(404, scenarioRequest("/scenarios/missing").statusCode())
+                } else {
+                    val found = scenarioRequest("/scenarios/" + savedScenario["id"].asText())
+                    assertEquals(200, found.statusCode())
+                    assertEquals(savedScenario, json.readTree(found.body()))
                 }
                 val devices = request()
                 assertEquals(200, devices.statusCode())
@@ -107,7 +136,7 @@ class DevicesHttpsTest {
                     assertEquals(200, updated.statusCode())
                     assertTrue(json.readTree(updated.body())["state"]["on"].booleanValue())
                 } else {
-                    repeat(59) { assertEquals(200, request().statusCode()) }
+                    repeat(58) { assertEquals(200, request().statusCode()) }
                     assertEquals(429, request().statusCode())
                 }
             }

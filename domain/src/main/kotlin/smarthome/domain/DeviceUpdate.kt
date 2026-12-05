@@ -13,10 +13,15 @@ data class DeviceUpdate(
         if (volume != null && volume !in 0..100 || brightness != null && brightness !in 0..100) throw InvalidDeviceState()
     }
 
-    fun applyTo(device: VirtualDevice): VirtualDevice {
+    fun validateFor(device: VirtualDevice) {
         if (brightness != null && device !is Lamp) throw InvalidDeviceState()
         if (volume != null && device !is Television && device !is Speaker) throw InvalidDeviceState()
         if (playback != null && device !is Speaker) throw InvalidDeviceState()
+        if (on == false && playback != null && playback != Playback.STOPPED) throw InvalidDeviceState()
+    }
+
+    fun applyTo(device: VirtualDevice): VirtualDevice {
+        validateFor(device)
         val power = on ?: device.on
         return when (device) {
             is Relay -> device.copy(on = power)
