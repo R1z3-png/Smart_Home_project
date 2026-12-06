@@ -9,8 +9,14 @@ import smarthome.infrastructure.SqliteScenarioRepository
 import java.nio.file.Files
 import java.nio.file.Path
 
+@org.springframework.scheduling.annotation.EnableScheduling
 @SpringBootApplication(proxyBeanMethods = false)
 class SmartHomeServer {
+    @Bean
+    @org.springframework.context.annotation.DependsOn("scenarios")
+    fun runs(@Value("\${home.database}") file: Path, devices: SqliteDeviceRepository) =
+        smarthome.infrastructure.SqliteRunRepository(file, devices)
+
     @Bean
     fun scenarios(@Value("\${home.database}") file: Path, devices: SqliteDeviceRepository) =
         SqliteScenarioRepository(file, devices)

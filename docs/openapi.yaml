@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Smart Home API
   description: Each client IP may send up to 60 requests per rolling minute.
-  version: '0.5.0'
+  version: '0.6.0'
 servers:
   - url: https://localhost:8080
     description: Local backend
@@ -107,6 +107,51 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Scenario' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '429': { $ref: '#/components/responses/Error429' }
+        '500': { $ref: '#/components/responses/Error500' }
+  /scenarios/{id}/runs:
+    post:
+      operationId: startScenario
+      summary: Queue a run or retrieve the run already registered for this requestId
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [requestId]
+              properties:
+                requestId: { type: string, format: uuid }
+      responses:
+        '202':
+          description: Current run status, including for a repeated request
+          headers:
+            Location:
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScenarioRun' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '429': { $ref: '#/components/responses/Error429' }
+        '500': { $ref: '#/components/responses/Error500' }
+  /scenario-runs/{id}:
+    get:
+      operationId: getScenarioRun
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Current run status and committed progress
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScenarioRun' }
         '401': { $ref: '#/components/responses/Error401' }
         '404': { $ref: '#/components/responses/Error404' }
         '429': { $ref: '#/components/responses/Error429' }
@@ -253,6 +298,17 @@ components:
         type: { type: string, enum: [DEVICE_STATE] }
         deviceId: { type: string, minLength: 1 }
         state: { $ref: '#/components/schemas/DevicePatch' }
+    ScenarioRun:
+      type: object
+      required: [runId, scenarioId, requestId, status, completedSteps]
+      properties:
+        runId: { type: string, format: uuid }
+        scenarioId: { type: string }
+        requestId: { type: string, format: uuid }
+        status: { type: string, enum: [PENDING, RUNNING, SUCCEEDED, FAILED] }
+        completedSteps: { type: integer, minimum: 0 }
+        failedStep: { type: integer, minimum: 1, nullable: true, description: One-based index when an action failed }
+        error: { type: string, nullable: true }
     Error:
       type: object
       required: [code, message]

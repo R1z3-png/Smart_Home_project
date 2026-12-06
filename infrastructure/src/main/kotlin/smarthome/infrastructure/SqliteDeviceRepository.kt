@@ -30,8 +30,11 @@ class SqliteDeviceRepository(databaseFile: Path) {
     }
 
     fun updateState(id: String, patch: DeviceUpdate): VirtualDevice? = writeTransaction(url) { transaction ->
-        val db = transaction.connection
-        val current = find(db, id) ?: return@writeTransaction null
+        updateState(transaction.connection, id, patch)
+    }
+
+    internal fun updateState(db: Connection, id: String, patch: DeviceUpdate): VirtualDevice? {
+        val current = find(db, id) ?: return null
         val updated = patch.applyTo(current)
         db.prepareStatement("UPDATE devices SET is_on = ? WHERE id = ?").use { sql ->
             sql.setBoolean(1, updated.on)
@@ -57,7 +60,7 @@ class SqliteDeviceRepository(databaseFile: Path) {
             }
             is Relay -> Unit
         }
-        updated
+        return updated
     }
 
     internal fun find(db: Connection, id: String): VirtualDevice? = db.prepareStatement("$selectDevices WHERE d.id = ?").use { sql ->

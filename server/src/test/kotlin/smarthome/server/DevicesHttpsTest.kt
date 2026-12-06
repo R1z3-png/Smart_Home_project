@@ -144,7 +144,27 @@ class DevicesHttpsTest {
                     assertEquals(200, updated.statusCode())
                     assertTrue(json.readTree(updated.body())["state"]["on"].booleanValue())
                 } else {
-                    repeat(56) { assertEquals(200, request().statusCode()) }
+                    val path = "/scenarios/" + morning["id"].asText() + "/runs"
+                    val command = """{"requestId":"ff5d53c5-a17b-40ff-a14b-8c2755f3afdd"}"""
+                    val accepted = scenarioRequest(path, command)
+                    assertEquals(202, accepted.statusCode())
+                    val location = accepted.headers().firstValue("Location").get()
+                    val deadline = System.nanoTime() + java.time.Duration.ofSeconds(5).toNanos()
+                    var status: com.fasterxml.jackson.databind.JsonNode
+                    do {
+                        Thread.sleep(150)
+                        status = json.readTree(scenarioRequest(location).body())
+                    } while (status["status"].asText() in setOf("PENDING", "RUNNING") && System.nanoTime() < deadline)
+                    assertEquals("SUCCEEDED", status["status"].asText())
+                    assertEquals(2, status["completedSteps"].intValue())
+                    assertEquals(status, json.readTree(scenarioRequest(path, command).body()))
+                    assertEquals(404, scenarioRequest("/scenario-runs/missing").statusCode())
+                    assertEquals(400, scenarioRequest(path, "{}").statusCode())
+                    for (attempt in 1..60) {
+                        val code = request().statusCode()
+                        if (code == 429) break
+                        assertEquals(200, code)
+                    }
                     assertEquals(429, request().statusCode())
                 }
             }
