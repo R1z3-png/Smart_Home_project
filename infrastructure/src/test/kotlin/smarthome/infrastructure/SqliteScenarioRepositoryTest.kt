@@ -38,7 +38,7 @@ class SqliteScenarioRepositoryTest {
         DriverManager.getConnection(url).use { db ->
             db.createStatement().use { sql ->
                 sql.executeQuery("""SELECT json_type(parameters,'$.on'), json_type(parameters,'$.volume')
-                    FROM scenario_actions WHERE device_id='lamp-1'""").use { rows ->
+                    FROM scenario_actions WHERE device_id='lamp-1' AND scenario_id IN ('saved','${created.id}')""").use { rows ->
                     var count = 0
                     while (rows.next()) {
                         assertEquals("false", rows.getString(1))
@@ -72,7 +72,7 @@ class SqliteScenarioRepositoryTest {
                 for (table in listOf("scenarios", "scenario_actions")) {
                     sql.executeQuery("SELECT count(*) FROM $table").use { rows ->
                         rows.next()
-                        assertEquals(0, rows.getInt(1))
+                        assertEquals(if (table == "scenarios") predefinedScenarios.size else predefinedScenarios.sumOf { it.actions.size }, rows.getInt(1))
                     }
                 }
             }

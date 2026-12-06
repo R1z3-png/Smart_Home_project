@@ -5,6 +5,7 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
 import smarthome.domain.*
 import java.nio.file.Path
+import java.sql.Connection
 import java.sql.DriverManager
 import java.time.Instant
 import java.util.UUID
@@ -17,26 +18,38 @@ class SqliteScenarioRepository(databaseFile: Path, private val devices: SqliteDe
     init {
         writeTransaction(url) { sql ->
             initializeScenarioSchema(sql)
+            sql.connection.prepareStatement("SELECT 1 FROM scenarios WHERE id = ?").use { exists ->
+                for (scenario in predefinedScenarios) {
+                    exists.setString(1, scenario.id)
+                    if (!exists.executeQuery().use { it.next() }) insert(sql.connection, scenario)
+                }
+            }
         }
     }
 
     fun create(name: String, actions: List<ScenarioAction>): Scenario = writeTransaction(url) { sql ->
         require(name.isNotBlank() && actions.isNotEmpty())
         val scenario = Scenario(UUID.randomUUID().toString(), name, ScenarioType.USER, actions)
+        insert(sql.connection, scenario)
+        scenario
+    }
+
+    private fun insert(db: Connection, scenario: Scenario) {
         val now = Instant.now().toString()
-        sql.connection.prepareStatement("INSERT INTO scenarios VALUES (?, ?, 'USER', ?, ?)").use {
+        db.prepareStatement("INSERT INTO scenarios (id, name, type, created_at, updated_at) VALUES (?, ?, ?, ?, ?)").use {
             it.setString(1, scenario.id)
-            it.setString(2, name)
-            it.setString(3, now)
+            it.setString(2, scenario.name)
+            it.setString(3, scenario.type.name)
             it.setString(4, now)
+            it.setString(5, now)
             it.executeUpdate()
         }
-        sql.connection.prepareStatement("""
+        db.prepareStatement("""
             INSERT INTO scenario_actions (scenario_id, position, action_type, device_id, parameters)
             VALUES (?, ?, 'DEVICE_STATE', ?, ?)
         """.trimIndent()).use { insert ->
-            actions.forEachIndexed { index, action ->
-                val device = devices.find(sql.connection, action.deviceId) ?: throw InvalidScenario("Unknown device: ${action.deviceId}")
+            scenario.actions.forEachIndexed { index, action ->
+                val device = devices.find(db, action.deviceId) ?: throw InvalidScenario("Unknown device: ${action.deviceId}")
                 action.state.validateFor(device)
                 insert.setString(1, scenario.id)
                 insert.setInt(2, index)
@@ -45,7 +58,18 @@ class SqliteScenarioRepository(databaseFile: Path, private val devices: SqliteDe
                 insert.executeUpdate()
             }
         }
-        scenario
+    }
+
+    fun list(): List<ScenarioSummary> = DriverManager.getConnection(url).use { db ->
+        db.createStatement().use { sql ->
+            sql.executeQuery("SELECT id, name, type FROM scenarios ORDER BY type, created_at, id").use { rows ->
+                buildList {
+                    while (rows.next()) {
+                        add(ScenarioSummary(rows.getString("id"), rows.getString("name"), ScenarioType.valueOf(rows.getString("type"))))
+                    }
+                }
+            }
+        }
     }
 
     fun find(id: String): Scenario? = DriverManager.getConnection(url).use { db ->

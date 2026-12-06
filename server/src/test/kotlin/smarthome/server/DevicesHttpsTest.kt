@@ -54,6 +54,14 @@ class DevicesHttpsTest {
                         .POST(HttpRequest.BodyPublishers.ofString(body))
                     return client.send(builder.build(), HttpResponse.BodyHandlers.ofString())
                 }
+                val summaries = json.readTree(scenarioRequest("/scenarios").body())
+                assertEquals(if (start == 0) 3 else 4, summaries.size())
+                val builtins = summaries.filter { it["type"].asText() == "PREDEFINED" }
+                assertEquals(setOf("Доброе утро", "Вечерний режим", "Уход из дома"), builtins.map { it["name"].asText() }.toSet())
+                val morning = builtins.single { it["name"].asText() == "Доброе утро" }
+                val steps = json.readTree(scenarioRequest("/scenarios/" + morning["id"].asText()).body())["actions"]
+                assertEquals(listOf("lamp-1", "speaker-1"), steps.map { it["deviceId"].asText() })
+                assertEquals(json.readTree("""{"on":true,"volume":25,"playback":"PLAYING"}"""), steps[1]["state"])
                 if (start == 0) {
                     val body = """
                         {"name":"Evening","actions":[
@@ -136,7 +144,7 @@ class DevicesHttpsTest {
                     assertEquals(200, updated.statusCode())
                     assertTrue(json.readTree(updated.body())["state"]["on"].booleanValue())
                 } else {
-                    repeat(58) { assertEquals(200, request().statusCode()) }
+                    repeat(56) { assertEquals(200, request().statusCode()) }
                     assertEquals(429, request().statusCode())
                 }
             }

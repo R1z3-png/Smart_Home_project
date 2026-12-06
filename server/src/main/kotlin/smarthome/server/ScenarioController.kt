@@ -11,6 +11,9 @@ import java.net.URI
 @RestController
 @RequestMapping("/scenarios", produces = [MediaType.APPLICATION_JSON_VALUE])
 class ScenarioController(private val scenarios: SqliteScenarioRepository) {
+    @GetMapping
+    fun list(): List<ScenarioSummary> = scenarios.list()
+
     @PostMapping(consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun create(request: HttpServletRequest): ResponseEntity<Map<String, Any>> {
         val json = readJson(request)

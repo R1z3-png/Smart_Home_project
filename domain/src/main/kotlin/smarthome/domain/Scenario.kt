@@ -1,5 +1,7 @@
 package smarthome.domain
 
+data class ScenarioSummary(val id: String, val name: String, val type: ScenarioType)
+
 enum class ScenarioType { USER, PREDEFINED }
 enum class ActionType { DEVICE_STATE }
 
