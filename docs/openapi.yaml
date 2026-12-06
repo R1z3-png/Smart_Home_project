@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Smart Home API
   description: Each client IP may send up to 60 requests per rolling minute.
-  version: '0.6.0'
+  version: '0.7.0'
 servers:
   - url: https://localhost:8080
     description: Local backend
@@ -111,9 +111,44 @@ paths:
         '404': { $ref: '#/components/responses/Error404' }
         '429': { $ref: '#/components/responses/Error429' }
         '500': { $ref: '#/components/responses/Error500' }
+    put:
+      operationId: replaceScenario
+      summary: Replace a user scenario's name and ordered actions atomically
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateScenario' }
+      responses:
+        '200':
+          description: Updated scenario
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Scenario' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '429': { $ref: '#/components/responses/Error429' }
+        '500': { $ref: '#/components/responses/Error500' }
+    delete:
+      operationId: deleteScenario
+      summary: Delete a user scenario and retain accepted runs
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '204': { description: Scenario deleted }
+        '401': { $ref: '#/components/responses/Error401' }
+        '403': { $ref: '#/components/responses/Error403' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '429': { $ref: '#/components/responses/Error429' }
+        '500': { $ref: '#/components/responses/Error500' }
   /scenarios/{id}/runs:
     post:
       operationId: startScenario
+      description: Registration freezes the ordered actions and parameters. Edits and deletions only affect future requests with new IDs.
       summary: Queue a run or retrieve the run already registered for this requestId
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
@@ -323,6 +358,11 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     Error401:
       description: Missing or invalid access token
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error403:
+      description: Predefined scenario is read-only
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

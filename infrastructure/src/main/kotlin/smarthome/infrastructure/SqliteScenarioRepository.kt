@@ -44,6 +44,10 @@ class SqliteScenarioRepository(databaseFile: Path, private val devices: SqliteDe
             it.setString(5, now)
             it.executeUpdate()
         }
+        insertActions(db, scenario)
+    }
+
+    private fun insertActions(db: Connection, scenario: Scenario) {
         db.prepareStatement("""
             INSERT INTO scenario_actions (scenario_id, position, action_type, device_id, parameters)
             VALUES (?, ?, 'DEVICE_STATE', ?, ?)
@@ -57,6 +61,44 @@ class SqliteScenarioRepository(databaseFile: Path, private val devices: SqliteDe
                 insert.setString(4, json.writeValueAsString(action.state))
                 insert.executeUpdate()
             }
+        }
+    }
+
+    private fun isEditable(db: Connection, id: String): Boolean =
+        db.prepareStatement("SELECT type FROM scenarios WHERE id=?").use {
+            it.setString(1, id)
+            it.executeQuery().use { rows ->
+                if (!rows.next()) return false
+                if (rows.getString("type") != ScenarioType.USER.name) throw PredefinedScenarioChange()
+                true
+            }
+        }
+
+    fun replace(id: String, name: String, actions: List<ScenarioAction>): Scenario? = writeTransaction(url) { sql ->
+        require(name.isNotBlank() && actions.isNotEmpty())
+        val db = sql.connection
+        if (!isEditable(db, id)) return@writeTransaction null
+        db.prepareStatement("UPDATE scenarios SET name=?, updated_at=? WHERE id=?").use {
+            it.setString(1, name)
+            it.setString(2, Instant.now().toString())
+            it.setString(3, id)
+            it.executeUpdate()
+        }
+        db.prepareStatement("DELETE FROM scenario_actions WHERE scenario_id=?").use {
+            it.setString(1, id)
+            it.executeUpdate()
+        }
+        val updated = Scenario(id, name, ScenarioType.USER, actions)
+        insertActions(db, updated)
+        updated
+    }
+
+    fun delete(id: String): Boolean = writeTransaction(url) { sql ->
+        val db = sql.connection
+        if (!isEditable(db, id)) return@writeTransaction false
+        db.prepareStatement("DELETE FROM scenarios WHERE id=?").use {
+            it.setString(1, id)
+            it.executeUpdate() == 1
         }
     }
 

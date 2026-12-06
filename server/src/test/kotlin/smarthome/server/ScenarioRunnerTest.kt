@@ -17,7 +17,7 @@ class ScenarioRunnerTest {
         val devices = SqliteDeviceRepository(file)
         val scenarios = SqliteScenarioRepository(file, devices)
         val runs = SqliteRunRepository(file, devices)
-        val runner = ScenarioRunner(runs, scenarios)
+        val runner = ScenarioRunner(runs)
         val scenario = scenarios.create("Failure", listOf(
             ScenarioAction("lamp-1", DeviceUpdate(on = true)),
             ScenarioAction("speaker-1", DeviceUpdate(playback = Playback.PLAYING)),
@@ -40,6 +40,70 @@ class ScenarioRunnerTest {
     }
 
     @Test
+    fun `accepted runs keep their steps through replacement deletion and restart`(@TempDir dir: Path) {
+        val file = dir.resolve("runs.db")
+        val devices = SqliteDeviceRepository(file)
+        val scenarios = SqliteScenarioRepository(file, devices)
+        val runs = SqliteRunRepository(file, devices)
+        val original = listOf(
+            ScenarioAction("relay-1", DeviceUpdate(on = true)),
+            ScenarioAction("speaker-1", DeviceUpdate(playback = Playback.PLAYING))
+        )
+        val scenario = scenarios.create("Original", original)
+        val first = runs.register(scenario.id, "first")!!
+        val revised = listOf(original.last().copy(state = DeviceUpdate(on = true, playback = Playback.PLAYING)),
+            original.first().copy(state = DeviceUpdate(on = false)))
+        assertThrows(InvalidDeviceState::class.java) {
+            scenarios.replace(scenario.id, "Bad", listOf(original.first(), ScenarioAction("relay-1", DeviceUpdate(volume = 10))))
+        }
+        assertEquals(scenario, scenarios.find(scenario.id))
+        assertEquals(revised, scenarios.replace(scenario.id, "Revised", revised)!!.actions)
+        val second = runs.register(scenario.id, "second")!!
+        assertTrue(scenarios.delete(scenario.id))
+        assertNull(scenarios.find(scenario.id))
+        val reopened = SqliteRunRepository(file, devices)
+        assertEquals(original, reopened.actions(first.runId))
+        assertEquals(revised, reopened.actions(second.runId))
+        ScenarioRunner(reopened).drainQueue()
+        assertEquals(2, reopened.find(first.runId)!!.failedStep)
+        assertEquals(RunStatus.SUCCEEDED, reopened.find(second.runId)!!.status)
+        assertEquals(reopened.find(first.runId), reopened.register(scenario.id, "first"))
+        assertNull(reopened.register(scenario.id, "new"))
+    }
+
+    @Test
+    fun `upgrade snapshots legacy pending runs and preserves terminal history`(@TempDir dir: Path) {
+        val file = dir.resolve("legacy.db")
+        val devices = SqliteDeviceRepository(file)
+        val scenarios = SqliteScenarioRepository(file, devices)
+        val scenario = scenarios.create("Old", listOf(ScenarioAction("relay-1", DeviceUpdate(on = true))))
+        java.sql.DriverManager.getConnection("jdbc:sqlite:$file").use { db ->
+            db.createStatement().use { sql ->
+                sql.execute("""CREATE TABLE scenario_runs(id TEXT PRIMARY KEY,scenario_id TEXT REFERENCES scenarios(id),
+                    request_id TEXT UNIQUE,status TEXT,completed_steps INTEGER,failed_step INTEGER,error TEXT)""")
+                sql.execute("CREATE INDEX scenario_runs_status ON scenario_runs(status)")
+            }
+            db.prepareStatement("INSERT INTO scenario_runs VALUES (?, ?, ?, ?, ?, NULL, NULL)").use {
+                for (status in listOf("PENDING", "SUCCEEDED")) {
+                    it.setString(1, status)
+                    it.setString(2, scenario.id)
+                    it.setString(3, status)
+                    it.setString(4, status)
+                    it.setInt(5, if (status == "PENDING") 0 else 1)
+                    it.executeUpdate()
+                }
+            }
+        }
+        val runs = SqliteRunRepository(file, devices)
+        assertTrue(scenarios.delete(scenario.id))
+        assertEquals(scenario.actions, runs.actions("PENDING"))
+        ScenarioRunner(runs).drainQueue()
+        assertTrue(devices.list().filterIsInstance<Relay>().single().on)
+        assertEquals(RunStatus.SUCCEEDED, runs.find("PENDING")!!.status)
+        assertEquals(1, runs.find("SUCCEEDED")!!.completedSteps)
+    }
+
+    @Test
     fun `restart fails interrupted run and processes pending run`(@TempDir dir: Path) {
         val file = dir.resolve("runs.db")
         val devices = SqliteDeviceRepository(file)
@@ -51,7 +115,7 @@ class ScenarioRunnerTest {
         assertEquals(first.runId, runs.claimNext()!!.runId)
         runs.executeStep(first.runId, 0, morning.actions.first(), false)
         val reopened = SqliteRunRepository(file, devices)
-        val runner = ScenarioRunner(reopened, scenarios)
+        val runner = ScenarioRunner(reopened)
         assertEquals(RunStatus.FAILED, reopened.find(first.runId)!!.status)
         assertEquals(1, reopened.find(first.runId)!!.completedSteps)
         assertEquals(RunStatus.PENDING, reopened.find(second.runId)!!.status)

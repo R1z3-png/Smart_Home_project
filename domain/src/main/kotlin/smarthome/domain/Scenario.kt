@@ -11,4 +11,6 @@ data class ScenarioAction(val deviceId: String, val state: DeviceUpdate) {
 
 data class Scenario(val id: String, val name: String, val type: ScenarioType, val actions: List<ScenarioAction>)
 
+class PredefinedScenarioChange : RuntimeException()
+
 class InvalidScenario(message: String) : IllegalArgumentException(message)

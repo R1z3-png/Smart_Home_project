@@ -47,11 +47,11 @@ class DevicesHttpsTest {
                         .method("PATCH", HttpRequest.BodyPublishers.ofString(body))
                     return client.send(builder.build(), HttpResponse.BodyHandlers.ofString())
                 }
-                fun scenarioRequest(path: String, body: String? = null): HttpResponse<String> {
+                fun scenarioRequest(path: String, body: String? = null, method: String = if (body == null) "GET" else "POST"): HttpResponse<String> {
                     val builder = HttpRequest.newBuilder(URI.create("https://localhost:$port$path"))
                         .header("Authorization", "Bearer test-token")
                     if (body != null) builder.header("Content-Type", "application/json")
-                        .POST(HttpRequest.BodyPublishers.ofString(body))
+                    builder.method(method, body?.let(HttpRequest.BodyPublishers::ofString) ?: HttpRequest.BodyPublishers.noBody())
                     return client.send(builder.build(), HttpResponse.BodyHandlers.ofString())
                 }
                 val summaries = json.readTree(scenarioRequest("/scenarios").body())
@@ -78,6 +78,14 @@ class DevicesHttpsTest {
                     assertEquals(400, scenarioRequest("/scenarios", body.replace("tv-1", "relay-1")).statusCode())
                     assertEquals(400, scenarioRequest("/scenarios", body.replace("tv-1", "missing")).statusCode())
                     assertEquals(404, scenarioRequest("/scenarios/missing").statusCode())
+                    val builtinPath = "/scenarios/" + morning["id"].asText()
+                    assertEquals(403, scenarioRequest(builtinPath, body, "PUT").statusCode())
+                    assertEquals(403, scenarioRequest(builtinPath, method = "DELETE").statusCode())
+                    val userPath = "/scenarios/" + savedScenario["id"].asText()
+                    val changed = scenarioRequest(userPath, body.replace("Evening", "Evening updated"), "PUT")
+                    assertEquals(200, changed.statusCode())
+                    savedScenario = json.readTree(changed.body())
+                    assertEquals("Evening updated", savedScenario["name"].asText())
                 } else {
                     val found = scenarioRequest("/scenarios/" + savedScenario["id"].asText())
                     assertEquals(200, found.statusCode())
@@ -160,6 +168,9 @@ class DevicesHttpsTest {
                     assertEquals(status, json.readTree(scenarioRequest(path, command).body()))
                     assertEquals(404, scenarioRequest("/scenario-runs/missing").statusCode())
                     assertEquals(400, scenarioRequest(path, "{}").statusCode())
+                    val userPath = "/scenarios/" + savedScenario["id"].asText()
+                    assertEquals(204, scenarioRequest(userPath, method = "DELETE").statusCode())
+                    assertEquals(404, scenarioRequest(userPath).statusCode())
                     for (attempt in 1..60) {
                         val code = request().statusCode()
                         if (code == 429) break

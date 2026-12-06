@@ -6,10 +6,9 @@ import org.springframework.stereotype.Component
 import smarthome.domain.InvalidDeviceState
 import smarthome.domain.InvalidScenario
 import smarthome.infrastructure.SqliteRunRepository
-import smarthome.infrastructure.SqliteScenarioRepository
 
 @Component
-class ScenarioRunner(private val runs: SqliteRunRepository, private val scenarios: SqliteScenarioRepository) {
+class ScenarioRunner(private val runs: SqliteRunRepository) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     init {
@@ -21,7 +20,8 @@ class ScenarioRunner(private val runs: SqliteRunRepository, private val scenario
         while (!Thread.currentThread().isInterrupted) {
             val run = runs.claimNext() ?: return
             try {
-                val actions = checkNotNull(scenarios.find(run.scenarioId)).actions
+                val actions = runs.actions(run.runId)
+                check(actions.isNotEmpty())
                 for ((index, action) in actions.withIndex()) {
                     runs.executeStep(run.runId, index, action, index == actions.lastIndex)
                 }

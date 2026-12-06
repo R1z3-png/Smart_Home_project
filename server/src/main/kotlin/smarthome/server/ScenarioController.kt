@@ -16,6 +16,27 @@ class ScenarioController(private val scenarios: SqliteScenarioRepository) {
 
     @PostMapping(consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun create(request: HttpServletRequest): ResponseEntity<Map<String, Any>> {
+        val (name, actions) = parseDefinition(request)
+        val scenario = scenarios.create(name, actions)
+        return ResponseEntity.created(URI.create("/scenarios/${scenario.id}")).body(scenario.response())
+    }
+
+    @PutMapping("/{id}", consumes = [MediaType.APPLICATION_JSON_VALUE])
+    fun replace(@PathVariable("id") id: String, request: HttpServletRequest): Map<String, Any> {
+        val (name, actions) = parseDefinition(request)
+        return scenarios.replace(id, name, actions)?.response() ?: throw UnknownScenario()
+    }
+
+    @DeleteMapping("/{id}")
+    fun delete(@PathVariable("id") id: String): ResponseEntity<Void> {
+        if (!scenarios.delete(id)) throw UnknownScenario()
+        return ResponseEntity.noContent().build()
+    }
+
+    @ExceptionHandler(PredefinedScenarioChange::class)
+    fun forbidden() = ResponseEntity.status(403).body(ApiError("PREDEFINED_SCENARIO", "Predefined scenarios are read-only"))
+
+    private fun parseDefinition(request: HttpServletRequest): Pair<String, List<ScenarioAction>> {
         val json = readJson(request)
         if (!json.isObject || json.fieldNames().asSequence().toSet() != setOf("name", "actions"))
             throw InvalidScenario("Expected name and actions")
@@ -30,8 +51,7 @@ class ScenarioController(private val scenarios: SqliteScenarioRepository) {
             if (deviceId.isNullOrBlank()) throw InvalidScenario("Device id is required")
             ScenarioAction(deviceId, parseDeviceUpdate(step["state"]))
         }
-        val scenario = scenarios.create(name, actions)
-        return ResponseEntity.created(URI.create("/scenarios/${scenario.id}")).body(scenario.response())
+        return name to actions
     }
 
     @GetMapping("/{id}")
