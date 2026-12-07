@@ -6,11 +6,68 @@ import org.junit.jupiter.api.io.TempDir
 import smarthome.domain.*
 import smarthome.infrastructure.*
 import java.nio.file.Path
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
 import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
 class ScenarioRunnerTest {
+    @Test
+    fun `delayed launches use frozen steps, respect due times and recover missed launches`(@TempDir dir: Path) {
+        val file = dir.resolve("delayed.db")
+        val devices = SqliteDeviceRepository(file)
+        val scenarios = SqliteScenarioRepository(file, devices)
+        val now = Instant.parse("2030-01-01T10:00:00Z")
+        fun at(time: Instant) = SqliteRunRepository(file, devices, Clock.fixed(time, ZoneOffset.UTC))
+        val runs = at(now)
+        val scenario = scenarios.create("Evening", listOf(ScenarioAction("relay-1", DeviceUpdate(on = true))))
+        val due = now.plusSeconds(60)
+        val first = runs.register(scenario.id, "delayed", due)!!
+        val cancelled = runs.register(scenario.id, "cancel", due)!!
+        val later = runs.register(scenario.id, "later", due.plusSeconds(60))!!
+        assertEquals(RunStatus.CANCELLED, runs.cancel(cancelled.runId)!!.status)
+        assertThrows(InvalidScenario::class.java) { runs.register(scenario.id, "delayed", due.plusSeconds(1)) }
+        assertThrows(InvalidScenario::class.java) { runs.register(scenario.id, "past", now) }
+        val immediate = runs.register(predefinedScenarios.first().id, "now")!!
+        assertEquals(immediate.runId, runs.claimNext()!!.runId)
+        scenarios.replace(scenario.id, "Edited", listOf(ScenarioAction("relay-1", DeviceUpdate(on = false))))
+        scenarios.delete(scenario.id)
+        val before = at(due.minusMillis(1))
+        before.recoverInterrupted()
+        assertNull(before.claimNext())
+        val online = at(due)
+        val claimed = online.claimNext()!!
+        assertEquals(first.runId, claimed.runId)
+        assertEquals(RunStatus.RUNNING, online.cancel(first.runId)!!.status)
+        online.executeStep(first.runId, 0, online.actions(first.runId).single(), true)
+        assertTrue(devices.list().filterIsInstance<Relay>().single().on)
+        val restarted = at(due.plusSeconds(61))
+        restarted.recoverInterrupted()
+        assertEquals(RunStatus.MISSED, restarted.find(later.runId)!!.status)
+        assertEquals(RunStatus.CANCELLED, restarted.find(cancelled.runId)!!.status)
+        assertEquals(RunStatus.SUCCEEDED, restarted.register(scenario.id, "delayed", due)!!.status)
+        assertNull(restarted.claimNext())
+    }
+
+    @Test
+    fun `upgrade retains snapshots even for deleted scenarios`(@TempDir dir: Path) {
+        val file = dir.resolve("snapshot.db")
+        val devices = SqliteDeviceRepository(file)
+        val scenarios = SqliteScenarioRepository(file, devices)
+        val runs = SqliteRunRepository(file, devices)
+        val scenario = scenarios.create("Deleted", listOf(ScenarioAction("lamp-1", DeviceUpdate(on = true))))
+        val accepted = runs.register(scenario.id, "old")!!
+        scenarios.delete(scenario.id)
+        java.sql.DriverManager.getConnection("jdbc:sqlite:$file").use { db ->
+            db.createStatement().use { it.execute("ALTER TABLE scenario_runs DROP COLUMN run_at_ms") }
+        }
+        val upgraded = SqliteRunRepository(file, devices)
+        assertEquals(accepted, upgraded.find(accepted.runId))
+        assertEquals(scenario.actions, upgraded.actions(accepted.runId))
+    }
+
     @Test
     fun `concurrent retries share one run and failure preserves only completed actions`(@TempDir dir: Path) {
         val file = dir.resolve("runs.db")

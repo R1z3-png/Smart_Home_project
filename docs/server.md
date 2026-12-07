@@ -82,3 +82,26 @@ PUT /scenarios/{id} принимает те же name и actions, что POST /s
 Отправьте POST /scenarios/{scenarioId}/runs с JSON `{"requestId":"8c100433-27bb-4592-ac37-c61d47e03d1f"}`. Клиент создаёт новый UUID для каждого нажатия и сохраняет его для повторов той же команды. Ответ 202 содержит runId и заголовок Location. После потери ответа повторите POST с исходным UUID. Один UUID относится к одному сценарию.
 
 GET /scenario-runs/{runId} возвращает статус PENDING, RUNNING, SUCCEEDED или FAILED и число завершённых шагов completedSteps. При ошибке действия failedStep указывает его номер (с единицы), error содержит причину. Один фоновый исполнитель обрабатывает очередь по порядку приёма. Выполненные действия сохраняются. После перезапуска сервера прерванные RUNNING становятся FAILED, ожидающие PENDING продолжают ждать исполнения. Для одной базы предусмотрен один работающий экземпляр сервера.
+
+## Одноразовый отложенный запуск
+
+В том же PowerShell, где заданы токен и путь к сертификату, назначьте запуск первого сценария из списка через минуту:
+
+~~~powershell
+$api = 'https://localhost:8080'
+$auth = "Authorization: Bearer $env:SMART_HOME_TOKEN"
+$cert = "$dir/server.pem"
+$scenarios = curl.exe --cacert $cert -H $auth "$api/scenarios" | ConvertFrom-Json
+$id = $scenarios[0].id
+$body = @{ requestId = [guid]::NewGuid().ToString(); runAt = [DateTime]::UtcNow.AddMinutes(1).ToString("yyyy-MM-ddTHH:mm:ss.fffZ") } | ConvertTo-Json -Compress
+$run = $body | curl.exe --cacert $cert -H $auth -H 'Content-Type: application/json' --data-binary '@-' "$api/scenarios/$id/runs" | ConvertFrom-Json
+curl.exe --cacert $cert -H $auth "$api/scenario-runs/$($run.runId)"
+~~~
+
+Повторите последнюю команду после назначенного времени для просмотра результата. Чтобы отменить ожидающий отложенный запуск, выполните:
+
+~~~powershell
+curl.exe --cacert $cert -H $auth -X DELETE "$api/scenario-runs/$($run.runId)"
+~~~
+
+При первом запросе runAt должен быть в будущем и содержать часовой пояс (Z или смещение) с точностью до миллисекунд. Ответ возвращает время в UTC. Для повтора отправьте исходный JSON с тем же requestId и временем. Шаги фиксируются при назначении. После редактирования или удаления сценария запуск сохранит время, шаги и статус. Отмена сохраняет запись со статусом CANCELLED, повторная отмена возвращает тот же результат. Для немедленного или уже начавшегося запуска сервер возвращает 409. Если срок ожидающего запуска прошёл во время остановки сервера, после восстановления его статус станет MISSED, а действия не выполнятся.

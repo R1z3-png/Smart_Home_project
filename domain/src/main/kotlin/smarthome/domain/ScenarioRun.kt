@@ -1,6 +1,8 @@
 package smarthome.domain
 
-enum class RunStatus { PENDING, RUNNING, SUCCEEDED, FAILED }
+import java.time.Instant
+
+enum class RunStatus { PENDING, RUNNING, SUCCEEDED, FAILED, CANCELLED, MISSED }
 
 data class ScenarioRun(
     val runId: String,
@@ -10,4 +12,5 @@ data class ScenarioRun(
     val completedSteps: Int = 0,
     val failedStep: Int? = null,
     val error: String? = null,
+    val runAt: Instant? = null,
 )

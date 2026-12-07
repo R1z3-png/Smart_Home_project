@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Smart Home API
   description: Each client IP may send up to 60 requests per rolling minute.
-  version: '0.7.0'
+  version: '0.8.0'
 servers:
   - url: https://localhost:8080
     description: Local backend
@@ -148,7 +148,7 @@ paths:
   /scenarios/{id}/runs:
     post:
       operationId: startScenario
-      description: Registration freezes the ordered actions and parameters. Edits and deletions only affect future requests with new IDs.
+      description: Registration freezes the ordered actions and parameters, including for delayed runs. Editing or deleting the scenario preserves accepted runs. Retries must use the same scenario and time.
       summary: Queue a run or retrieve the run already registered for this requestId
       parameters:
         - { name: id, in: path, required: true, schema: { type: string } }
@@ -162,6 +162,7 @@ paths:
               required: [requestId]
               properties:
                 requestId: { type: string, format: uuid }
+                runAt: { type: string, format: date-time, description: Optional future time with UTC offset and millisecond precision. Omit for immediate execution. }
       responses:
         '202':
           description: Current run status, including for a repeated request
@@ -177,6 +178,26 @@ paths:
         '429': { $ref: '#/components/responses/Error429' }
         '500': { $ref: '#/components/responses/Error500' }
   /scenario-runs/{id}:
+    delete:
+      operationId: cancelDelayedRun
+      summary: Cancel a pending delayed run and retain its status
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Cancelled run, including for repeated cancellation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ScenarioRun' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409':
+          description: Run is immediate or no longer pending
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '429': { $ref: '#/components/responses/Error429' }
+        '500': { $ref: '#/components/responses/Error500' }
     get:
       operationId: getScenarioRun
       parameters:
@@ -340,7 +361,8 @@ components:
         runId: { type: string, format: uuid }
         scenarioId: { type: string }
         requestId: { type: string, format: uuid }
-        status: { type: string, enum: [PENDING, RUNNING, SUCCEEDED, FAILED] }
+        runAt: { type: string, format: date-time, nullable: true, description: Scheduled instant in UTC for a delayed run }
+        status: { type: string, enum: [PENDING, RUNNING, SUCCEEDED, FAILED, CANCELLED, MISSED] }
         completedSteps: { type: integer, minimum: 0 }
         failedStep: { type: integer, minimum: 1, nullable: true, description: One-based index when an action failed }
         error: { type: string, nullable: true }

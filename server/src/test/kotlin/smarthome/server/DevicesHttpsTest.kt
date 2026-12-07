@@ -166,6 +166,27 @@ class DevicesHttpsTest {
                     assertEquals("SUCCEEDED", status["status"].asText())
                     assertEquals(2, status["completedSteps"].intValue())
                     assertEquals(status, json.readTree(scenarioRequest(path, command).body()))
+                    assertEquals(409, scenarioRequest(location, method = "DELETE").statusCode())
+                    val delayId = java.util.UUID.randomUUID()
+                    val time = "2099-12-01T22:00:00+03:00"
+                    val delayedBody = """{"requestId":"$delayId","runAt":"$time"}"""
+                    val delayed = scenarioRequest(path, delayedBody)
+                    assertEquals(202, delayed.statusCode())
+                    val delayedPath = delayed.headers().firstValue("Location").get()
+                    val waiting = json.readTree(delayed.body())
+                    assertEquals("PENDING", waiting["status"].asText())
+                    assertEquals("2099-12-01T19:00:00Z", waiting["runAt"].asText())
+                    repeat(2) {
+                        val cancelled = scenarioRequest(delayedPath, method = "DELETE")
+                        assertEquals(200, cancelled.statusCode())
+                        assertEquals("CANCELLED", json.readTree(cancelled.body())["status"].asText())
+                    }
+                    assertEquals("CANCELLED", json.readTree(scenarioRequest(path, delayedBody).body())["status"].asText())
+                    for (invalid in listOf("yesterday", "2099-12-01T22:00:00", "2000-01-01T00:00:00Z")) {
+                        val body = """{"requestId":"${java.util.UUID.randomUUID()}","runAt":"$invalid"}"""
+                        assertEquals(400, scenarioRequest(path, body).statusCode())
+                    }
+                    assertEquals(404, scenarioRequest("/scenario-runs/missing", method = "DELETE").statusCode())
                     assertEquals(404, scenarioRequest("/scenario-runs/missing").statusCode())
                     assertEquals(400, scenarioRequest(path, "{}").statusCode())
                     val userPath = "/scenarios/" + savedScenario["id"].asText()
