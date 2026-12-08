@@ -2,7 +2,7 @@ openapi: 3.0.3
 info:
   title: Smart Home API
   description: Each client IP may send up to 60 requests per rolling minute.
-  version: '0.8.0'
+  version: '0.9.0'
 servers:
   - url: https://localhost:8080
     description: Local backend
@@ -212,10 +212,118 @@ paths:
         '404': { $ref: '#/components/responses/Error404' }
         '429': { $ref: '#/components/responses/Error429' }
         '500': { $ref: '#/components/responses/Error500' }
+  /schedules:
+    get:
+      operationId: listSchedules
+      responses:
+        '200':
+          description: Weekly rules
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Schedule' } }
+        '401': { $ref: '#/components/responses/Error401' }
+        '429': { $ref: '#/components/responses/Error429' }
+        '500': { $ref: '#/components/responses/Error500' }
+    post:
+      operationId: createSchedule
+      summary: Create an enabled weekly rule for a scenario
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScheduleDefinition' }
+      responses:
+        '201':
+          description: Created weekly rule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Schedule' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '429': { $ref: '#/components/responses/Error429' }
+        '500': { $ref: '#/components/responses/Error500' }
+  /schedules/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getSchedule
+      responses:
+        '200':
+          description: Weekly rule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Schedule' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '429': { $ref: '#/components/responses/Error429' }
+        '500': { $ref: '#/components/responses/Error500' }
+    patch:
+      operationId: setScheduleEnabled
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScheduleEnabled' }
+      responses:
+        '200':
+          description: Updated rule
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Schedule' }
+        '400': { $ref: '#/components/responses/Error400' }
+        '404': { $ref: '#/components/responses/Error404' }
+        '409': { $ref: '#/components/responses/Error409' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '429': { $ref: '#/components/responses/Error429' }
+        '500': { $ref: '#/components/responses/Error500' }
+    delete:
+      operationId: deleteSchedule
+      responses:
+        '204':
+          description: Rule deleted
+        '404': { $ref: '#/components/responses/Error404' }
+        '401': { $ref: '#/components/responses/Error401' }
+        '429': { $ref: '#/components/responses/Error429' }
+        '500': { $ref: '#/components/responses/Error500' }
 components:
   securitySchemes:
     bearerAuth: { type: http, scheme: bearer }
   schemas:
+    ScheduleDays:
+      type: array
+      uniqueItems: true
+      minItems: 1
+      maxItems: 7
+      items: { type: string, enum: [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY, SUNDAY] }
+    ScheduleDefinition:
+      type: object
+      additionalProperties: false
+      required: [scenarioId, time, daysOfWeek]
+      properties:
+        scenarioId: { type: string, minLength: 1 }
+        time: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$', example: '07:30' }
+        daysOfWeek: { $ref: '#/components/schemas/ScheduleDays' }
+        timeZone: { type: string, enum: [Europe/Moscow], default: Europe/Moscow }
+    ScheduleEnabled:
+      type: object
+      additionalProperties: false
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    Schedule:
+      type: object
+      required: [id, scenarioId, time, timeZone, daysOfWeek, enabled]
+      properties:
+        id: { type: string, format: uuid }
+        scenarioId: { type: string }
+        time: { type: string, description: Local time at minute precision, example: '07:30:00' }
+        timeZone: { type: string, enum: [Europe/Moscow] }
+        daysOfWeek: { $ref: '#/components/schemas/ScheduleDays' }
+        enabled: { type: boolean }
+        nextRunAt: { type: string, format: date-time, nullable: true }
+        lastRunId: { type: string, format: uuid, nullable: true, description: Most recently enqueued occurrence }
     Lamp:
       type: object
       required: [id, name, roomId, type, state]
@@ -390,6 +498,11 @@ components:
           schema: { $ref: '#/components/schemas/Error' }
     Error404:
       description: Resource not found
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Error409:
+      description: Identical active schedule already exists
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Error' }

@@ -4,6 +4,7 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
 import smarthome.domain.*
 import java.nio.file.Path
+import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.ResultSet
 import java.time.Clock
@@ -56,6 +57,10 @@ class SqliteRunRepository(
         }
         if (runAt != null && (!runAt.isAfter(clock.instant()) || runAt.nano % 1_000_000 != 0))
             throw InvalidScenario("runAt must be in the future with at most millisecond precision")
+        insertRun(db, scenarioId, requestId, runAt)
+    }
+
+    internal fun insertRun(db: Connection, scenarioId: String, requestId: String, runAt: Instant? = null): ScenarioRun? {
         val run = ScenarioRun(UUID.randomUUID().toString(), scenarioId, requestId, RunStatus.PENDING, runAt = runAt)
         db.prepareStatement("""
             INSERT INTO scenario_runs(id,scenario_id,request_id,status,run_at_ms)
@@ -65,7 +70,7 @@ class SqliteRunRepository(
             it.setString(2, requestId)
             it.setObject(3, runAt?.toEpochMilli())
             it.setString(4, scenarioId)
-            if (it.executeUpdate() == 0) return@writeTransaction null
+            if (it.executeUpdate() == 0) return null
         }
         db.prepareStatement("""
             INSERT INTO scenario_run_actions(run_id,position,device_id,action_type,parameters)
@@ -75,7 +80,7 @@ class SqliteRunRepository(
             it.setString(2, scenarioId)
             check(it.executeUpdate() > 0) { "Scenario has no actions" }
         }
-        run
+        return run
     }
 
     fun actions(runId: String): List<ScenarioAction> = DriverManager.getConnection(url).use { db ->

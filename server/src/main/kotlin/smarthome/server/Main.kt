@@ -18,6 +18,10 @@ class SmartHomeServer {
         smarthome.infrastructure.SqliteRunRepository(file, devices)
 
     @Bean
+    fun schedules(@Value("\${home.database}") file: Path, runs: smarthome.infrastructure.SqliteRunRepository) =
+        smarthome.infrastructure.SqliteScheduleRepository(file, runs)
+
+    @Bean
     fun scenarios(@Value("\${home.database}") file: Path, devices: SqliteDeviceRepository) =
         SqliteScenarioRepository(file, devices)
 

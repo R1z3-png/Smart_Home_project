@@ -154,6 +154,21 @@ class DevicesHttpsTest {
                 } else {
                     val path = "/scenarios/" + morning["id"].asText() + "/runs"
                     val command = """{"requestId":"ff5d53c5-a17b-40ff-a14b-8c2755f3afdd"}"""
+                    val scheduleBody = """{"scenarioId":"${morning["id"].asText()}","time":"07:30","daysOfWeek":["MONDAY"]}"""
+                    val createdRule = scenarioRequest("/schedules", scheduleBody)
+                    assertEquals(201, createdRule.statusCode(), createdRule.body())
+                    val rule = json.readTree(createdRule.body())
+                    assertEquals("Europe/Moscow", rule["timeZone"].asText())
+                    val rulePath = createdRule.headers().firstValue("Location").get()
+                    assertEquals(rule, json.readTree(scenarioRequest(rulePath).body()))
+                    assertEquals(1, json.readTree(scenarioRequest("/schedules").body()).size())
+                    assertEquals(409, scenarioRequest("/schedules", scheduleBody).statusCode())
+                    assertEquals(400, scenarioRequest("/schedules", scheduleBody.replace("07:30", "24:00")).statusCode())
+                    val disabled = scenarioRequest(rulePath, """{"enabled":false}""", "PATCH")
+                    assertEquals(200, disabled.statusCode())
+                    assertEquals(false, json.readTree(disabled.body())["enabled"].booleanValue())
+                    assertEquals(204, scenarioRequest(rulePath, method = "DELETE").statusCode())
+                    assertEquals(404, scenarioRequest(rulePath).statusCode())
                     val accepted = scenarioRequest(path, command)
                     assertEquals(202, accepted.statusCode())
                     val location = accepted.headers().firstValue("Location").get()
