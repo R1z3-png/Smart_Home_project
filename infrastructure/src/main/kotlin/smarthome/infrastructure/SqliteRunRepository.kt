@@ -21,13 +21,6 @@ class SqliteRunRepository(
 
     init {
         writeTransaction(url) { sql ->
-            val legacy = sql.executeQuery("SELECT 1 FROM pragma_foreign_key_list('scenario_runs') WHERE \"table\"='scenarios'").use { it.next() }
-            val upgrade = sql.executeQuery("SELECT name FROM pragma_table_info('scenario_runs')").use { rows ->
-                val columns = buildSet { while (rows.next()) add(rows.getString(1)) }
-                columns.isNotEmpty() && "run_at_ms" !in columns
-            }
-            if (upgrade && !legacy) sql.execute("ALTER TABLE scenario_run_actions RENAME TO scenario_run_actions_legacy")
-            if (upgrade) sql.execute("ALTER TABLE scenario_runs RENAME TO scenario_runs_legacy")
             sql.execute("""
                 CREATE TABLE IF NOT EXISTS scenario_runs (
                     id TEXT PRIMARY KEY NOT NULL,
@@ -46,25 +39,6 @@ class SqliteRunRepository(
                     PRIMARY KEY(run_id,position)
                 )
             """.trimIndent())
-            if (upgrade) {
-                sql.execute("""
-                    INSERT INTO scenario_runs(id,scenario_id,request_id,status,completed_steps,failed_step,error)
-                    SELECT id,scenario_id,request_id,status,completed_steps,failed_step,error
-                    FROM scenario_runs_legacy ORDER BY rowid
-                """.trimIndent())
-                if (legacy) sql.execute("""
-                    INSERT INTO scenario_run_actions(run_id,position,device_id,action_type,parameters)
-                    SELECT r.id,a.position,a.device_id,a.action_type,a.parameters
-                    FROM scenario_runs r JOIN scenario_actions a ON a.scenario_id=r.scenario_id
-                    WHERE r.status='PENDING'
-                """.trimIndent())
-                else {
-                    sql.execute("""INSERT INTO scenario_run_actions(run_id,position,device_id,action_type,parameters)
-                        SELECT run_id,position,device_id,action_type,parameters FROM scenario_run_actions_legacy""")
-                    sql.execute("DROP TABLE scenario_run_actions_legacy")
-                }
-                sql.execute("DROP TABLE scenario_runs_legacy")
-            }
             sql.execute("CREATE INDEX IF NOT EXISTS scenario_runs_status ON scenario_runs(status)")
         }
     }

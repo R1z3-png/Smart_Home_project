@@ -2,13 +2,9 @@ package smarthome.infrastructure
 
 import java.sql.Statement
 
-/** Called inside the same write transaction as migration and initial device creation. */
 internal fun initializeDeviceSchema(sql: Statement) {
     sql.execute("CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)")
     sql.execute("INSERT INTO rooms VALUES ('room-1', 'Гостиная') ON CONFLICT(id) DO NOTHING")
-
-    val wideTable = sql.executeQuery("SELECT 1 FROM pragma_table_info('devices') WHERE name = 'brightness'").use { it.next() }
-    if (wideTable) sql.execute("ALTER TABLE devices RENAME TO devices_before_split")
 
     sql.execute(
         """
@@ -45,28 +41,6 @@ internal fun initializeDeviceSchema(sql: Statement) {
         """.trimIndent()
     )
 
-    val tables = sql.executeQuery("SELECT name FROM sqlite_master WHERE type = 'table'").use { rows ->
-        buildSet { while (rows.next()) add(rows.getString("name")) }
-    }
-    if (wideTable) {
-        sql.execute("INSERT INTO devices SELECT id, name, room_id, type, is_on FROM devices_before_split")
-        sql.execute("INSERT INTO light_state(device_id,brightness) SELECT id,brightness FROM devices_before_split WHERE type='LIGHT'")
-        copyMediaStates(sql, "devices_before_split")
-        sql.execute("DROP TABLE devices_before_split")
-    }
-    if ("lamps" in tables) {
-        val hasLevel = sql.executeQuery("SELECT 1 FROM pragma_table_info('lamps') WHERE name='brightness'").use { it.next() }
-        val level = if (hasLevel) "brightness" else "100"
-        sql.execute("INSERT INTO devices SELECT id, name, room_id, 'LIGHT', is_on FROM lamps")
-        sql.execute("INSERT INTO light_state(device_id, brightness) SELECT id, $level FROM lamps")
-        sql.execute("DROP TABLE lamps")
-    }
-    if ("appliances" in tables) {
-        sql.execute("INSERT INTO devices SELECT id, name, room_id, type, is_on FROM appliances")
-        copyMediaStates(sql, "appliances")
-        sql.execute("DROP TABLE appliances")
-    }
-
     sql.execute(
         """
         INSERT INTO devices(id,name,room_id,type,is_on) VALUES
@@ -89,16 +63,6 @@ private fun createStateTable(sql: Statement, table: String, type: String, fields
             $fields,
             FOREIGN KEY (device_id, device_type) REFERENCES devices(id,type) ON DELETE CASCADE
         )
-        """.trimIndent()
-    )
-}
-
-private fun copyMediaStates(sql: Statement, source: String) {
-    sql.execute("INSERT INTO tv_state(device_id,volume) SELECT id,volume FROM $source WHERE type='TV'")
-    sql.execute(
-        """
-        INSERT INTO speaker_state(device_id,volume,playback)
-        SELECT id,volume,CASE WHEN is_on=0 THEN 'STOPPED' ELSE playback END FROM $source WHERE type='SPEAKER'
         """.trimIndent()
     )
 }

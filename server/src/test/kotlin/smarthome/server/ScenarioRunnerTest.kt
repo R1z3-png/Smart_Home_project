@@ -52,23 +52,6 @@ class ScenarioRunnerTest {
     }
 
     @Test
-    fun `upgrade retains snapshots even for deleted scenarios`(@TempDir dir: Path) {
-        val file = dir.resolve("snapshot.db")
-        val devices = SqliteDeviceRepository(file)
-        val scenarios = SqliteScenarioRepository(file, devices)
-        val runs = SqliteRunRepository(file, devices)
-        val scenario = scenarios.create("Deleted", listOf(ScenarioAction("lamp-1", DeviceUpdate(on = true))))
-        val accepted = runs.register(scenario.id, "old")!!
-        scenarios.delete(scenario.id)
-        java.sql.DriverManager.getConnection("jdbc:sqlite:$file").use { db ->
-            db.createStatement().use { it.execute("ALTER TABLE scenario_runs DROP COLUMN run_at_ms") }
-        }
-        val upgraded = SqliteRunRepository(file, devices)
-        assertEquals(accepted, upgraded.find(accepted.runId))
-        assertEquals(scenario.actions, upgraded.actions(accepted.runId))
-    }
-
-    @Test
     fun `concurrent retries share one run and failure preserves only completed actions`(@TempDir dir: Path) {
         val file = dir.resolve("runs.db")
         val devices = SqliteDeviceRepository(file)
@@ -126,38 +109,6 @@ class ScenarioRunnerTest {
         assertEquals(RunStatus.SUCCEEDED, reopened.find(second.runId)!!.status)
         assertEquals(reopened.find(first.runId), reopened.register(scenario.id, "first"))
         assertNull(reopened.register(scenario.id, "new"))
-    }
-
-    @Test
-    fun `upgrade snapshots legacy pending runs and preserves terminal history`(@TempDir dir: Path) {
-        val file = dir.resolve("legacy.db")
-        val devices = SqliteDeviceRepository(file)
-        val scenarios = SqliteScenarioRepository(file, devices)
-        val scenario = scenarios.create("Old", listOf(ScenarioAction("relay-1", DeviceUpdate(on = true))))
-        java.sql.DriverManager.getConnection("jdbc:sqlite:$file").use { db ->
-            db.createStatement().use { sql ->
-                sql.execute("""CREATE TABLE scenario_runs(id TEXT PRIMARY KEY,scenario_id TEXT REFERENCES scenarios(id),
-                    request_id TEXT UNIQUE,status TEXT,completed_steps INTEGER,failed_step INTEGER,error TEXT)""")
-                sql.execute("CREATE INDEX scenario_runs_status ON scenario_runs(status)")
-            }
-            db.prepareStatement("INSERT INTO scenario_runs VALUES (?, ?, ?, ?, ?, NULL, NULL)").use {
-                for (status in listOf("PENDING", "SUCCEEDED")) {
-                    it.setString(1, status)
-                    it.setString(2, scenario.id)
-                    it.setString(3, status)
-                    it.setString(4, status)
-                    it.setInt(5, if (status == "PENDING") 0 else 1)
-                    it.executeUpdate()
-                }
-            }
-        }
-        val runs = SqliteRunRepository(file, devices)
-        assertTrue(scenarios.delete(scenario.id))
-        assertEquals(scenario.actions, runs.actions("PENDING"))
-        ScenarioRunner(runs).drainQueue()
-        assertTrue(devices.list().filterIsInstance<Relay>().single().on)
-        assertEquals(RunStatus.SUCCEEDED, runs.find("PENDING")!!.status)
-        assertEquals(1, runs.find("SUCCEEDED")!!.completedSteps)
     }
 
     @Test
