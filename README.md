@@ -1,5 +1,23 @@
 # Smart Home
 
+## Android-приложение
+
+`android-app/app` содержит точку входа приложения и интерфейс на Jetpack Compose;
+`android-app/data` предназначен для доступа к данным и зависит от серверного API,
+а не от серверных модулей. Приложение поддерживает Android 10 (API 29) и новее.
+Пока доступна только стартовая заглушка без подключения к серверу.
+
+Для сборки необходимы JDK 25, Android SDK Platform 37 и Build Tools 36.0.0.
+Откройте корень репозитория в Android Studio и настройте Android SDK или задайте
+`ANDROID_HOME`. В PowerShell из корня проекта выполните:
+
+```powershell
+.\gradlew.bat :android-app:app:assembleDebug
+```
+
+APK появится в `android-app/app/build/outputs/apk/debug/` и может быть установлен
+на подключённый телефон или эмулятор командой `adb install -r <путь-к-apk>`.
+
 ![Kotlin](https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-417E17?logo=springboot&logoColor=white)
 ![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)
