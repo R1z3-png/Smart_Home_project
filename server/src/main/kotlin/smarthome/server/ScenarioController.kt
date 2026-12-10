@@ -12,17 +12,17 @@ import java.net.URI
 @RequestMapping("/scenarios", produces = [MediaType.APPLICATION_JSON_VALUE])
 class ScenarioController(private val scenarios: SqliteScenarioRepository) {
     @GetMapping
-    fun list(): List<ScenarioSummary> = scenarios.list()
+    fun list(): List<ScenarioSummaryResponse> = scenarios.list().map { it.response() }
 
     @PostMapping(consumes = [MediaType.APPLICATION_JSON_VALUE])
-    fun create(request: HttpServletRequest): ResponseEntity<Map<String, Any>> {
+    fun create(request: HttpServletRequest): ResponseEntity<ScenarioResponse> {
         val (name, actions) = parseDefinition(request)
         val scenario = scenarios.create(name, actions)
         return ResponseEntity.created(URI.create("/scenarios/${scenario.id}")).body(scenario.response())
     }
 
     @PutMapping("/{id}", consumes = [MediaType.APPLICATION_JSON_VALUE])
-    fun replace(@PathVariable("id") id: String, request: HttpServletRequest): Map<String, Any> {
+    fun replace(@PathVariable("id") id: String, request: HttpServletRequest): ScenarioResponse {
         val (name, actions) = parseDefinition(request)
         return scenarios.replace(id, name, actions)?.response() ?: throw UnknownScenario()
     }
@@ -32,9 +32,6 @@ class ScenarioController(private val scenarios: SqliteScenarioRepository) {
         if (!scenarios.delete(id)) throw UnknownScenario()
         return ResponseEntity.noContent().build()
     }
-
-    @ExceptionHandler(PredefinedScenarioChange::class)
-    fun forbidden() = ResponseEntity.status(403).body(ApiError("PREDEFINED_SCENARIO", "Predefined scenarios are read-only"))
 
     private fun parseDefinition(request: HttpServletRequest): Pair<String, List<ScenarioAction>> {
         val json = readJson(request)
@@ -55,22 +52,6 @@ class ScenarioController(private val scenarios: SqliteScenarioRepository) {
     }
 
     @GetMapping("/{id}")
-    fun read(@PathVariable("id") id: String): Map<String, Any> =
+    fun read(@PathVariable("id") id: String): ScenarioResponse =
         scenarios.find(id)?.response() ?: throw UnknownScenario()
-
-    private fun Scenario.response(): Map<String, Any> = mapOf(
-        "id" to id, "name" to name, "type" to type,
-        "actions" to actions.map { action ->
-            val patch = action.state
-            val state = buildMap<String, Any> {
-                patch.on?.let { put("on", it) }
-                patch.brightness?.let { put("brightness", it) }
-                patch.volume?.let { put("volume", it) }
-                patch.playback?.let { put("playback", it) }
-            }
-            mapOf("type" to action.type, "deviceId" to action.deviceId, "state" to state)
-        }
-    )
 }
-
-class UnknownScenario : RuntimeException()

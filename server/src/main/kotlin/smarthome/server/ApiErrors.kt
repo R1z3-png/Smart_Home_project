@@ -1,0 +1,58 @@
+package smarthome.server
+
+import org.slf4j.LoggerFactory
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.RestControllerAdvice
+import smarthome.domain.*
+import java.sql.SQLException
+
+class InvalidJson : RuntimeException()
+class UnknownScenario : RuntimeException()
+class UnknownSchedule : RuntimeException()
+class UnknownRun : RuntimeException()
+class RunNotCancellable : RuntimeException()
+class InvalidState : RuntimeException()
+class UnknownDevice : RuntimeException()
+data class ApiError(val code: String, val message: String)
+
+@RestControllerAdvice
+class ApiErrors {
+    @ExceptionHandler(InvalidJson::class)
+    fun invalidJson() = ResponseEntity.badRequest().body(ApiError("INVALID_JSON", "Malformed JSON request body"))
+
+    @ExceptionHandler(InvalidState::class, InvalidDeviceState::class,
+        org.springframework.web.HttpMediaTypeNotSupportedException::class)
+    fun invalid() = ResponseEntity.badRequest().body(ApiError("INVALID_STATE", "Invalid state fields or values for this device"))
+
+    @ExceptionHandler(InvalidScenario::class)
+    fun invalidScenario(error: InvalidScenario) = ResponseEntity.badRequest().body(ApiError("INVALID_SCENARIO", error.message ?: "Invalid scenario"))
+
+    @ExceptionHandler(UnknownScenario::class)
+    fun missingScenario() = ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiError("SCENARIO_NOT_FOUND", "Scenario not found"))
+
+    @ExceptionHandler(UnknownDevice::class)
+    fun missing() = ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiError("DEVICE_NOT_FOUND", "Device not found"))
+
+    @ExceptionHandler(PredefinedScenarioChange::class)
+    fun predefined() = ResponseEntity.status(403).body(ApiError("PREDEFINED_SCENARIO", "Predefined scenarios are read-only"))
+
+    @ExceptionHandler(UnknownSchedule::class)
+    fun missingSchedule() = ResponseEntity.status(404).body(ApiError("SCHEDULE_NOT_FOUND", "Schedule not found"))
+
+    @ExceptionHandler(DuplicateSchedule::class)
+    fun duplicateSchedule() = ResponseEntity.status(409).body(ApiError("DUPLICATE_SCHEDULE", "Identical active schedule exists"))
+
+    @ExceptionHandler(UnknownRun::class)
+    fun missingRun() = ResponseEntity.status(404).body(ApiError("RUN_NOT_FOUND", "Scenario run not found"))
+
+    @ExceptionHandler(RunNotCancellable::class)
+    fun cannotCancel() = ResponseEntity.status(409).body(ApiError("RUN_NOT_CANCELLABLE", "Only a pending delayed run can be cancelled"))
+
+    @ExceptionHandler(SQLException::class)
+    fun storage(error: SQLException): ResponseEntity<ApiError> {
+        LoggerFactory.getLogger(ApiErrors::class.java).error("Device storage operation failed", error)
+        return ResponseEntity.internalServerError().body(ApiError("STORAGE_ERROR", "Device storage unavailable"))
+    }
+}

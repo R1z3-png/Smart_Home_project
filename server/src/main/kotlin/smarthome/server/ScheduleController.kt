@@ -14,13 +14,13 @@ import java.time.LocalTime
 @RequestMapping("/schedules", produces = [MediaType.APPLICATION_JSON_VALUE])
 class ScheduleController(private val schedules: SqliteScheduleRepository) {
     @GetMapping
-    fun list() = schedules.list()
+    fun list() = schedules.list().map { it.response() }
 
     @GetMapping("/{id}")
-    fun read(@PathVariable id: String) = schedules.find(id) ?: throw UnknownSchedule()
+    fun read(@PathVariable id: String) = schedules.find(id)?.response() ?: throw UnknownSchedule()
 
     @PostMapping(consumes = [MediaType.APPLICATION_JSON_VALUE])
-    fun create(request: HttpServletRequest): ResponseEntity<Schedule> {
+    fun create(request: HttpServletRequest): ResponseEntity<ScheduleResponse> {
         val body = readJson(request)
         if (!body.isObject || body.fieldNames().asSequence().any { it !in setOf("scenarioId", "time", "daysOfWeek", "timeZone") })
             throw InvalidScenario("Expected a schedule definition")
@@ -37,15 +37,15 @@ class ScheduleController(private val schedules: SqliteScheduleRepository) {
         }.toSet()
         if (days.size != values.size()) throw InvalidScenario("Duplicate weekday")
         val rule = schedules.create(scenarioId, LocalTime.parse(rawTime), days) ?: throw UnknownScenario()
-        return ResponseEntity.created(URI.create("/schedules/${rule.id}")).body(rule)
+        return ResponseEntity.created(URI.create("/schedules/${rule.id}")).body(rule.response())
     }
 
     @PatchMapping("/{id}", consumes = [MediaType.APPLICATION_JSON_VALUE])
-    fun toggle(@PathVariable id: String, request: HttpServletRequest): Schedule {
+    fun toggle(@PathVariable id: String, request: HttpServletRequest): ScheduleResponse {
         val body = readJson(request)
         if (!body.isObject || body.size() != 1 || body["enabled"]?.isBoolean != true)
             throw InvalidScenario("Expected boolean enabled")
-        return schedules.setEnabled(id, body["enabled"].booleanValue()) ?: throw UnknownSchedule()
+        return schedules.setEnabled(id, body["enabled"].booleanValue())?.response() ?: throw UnknownSchedule()
     }
 
     @DeleteMapping("/{id}")
@@ -53,12 +53,4 @@ class ScheduleController(private val schedules: SqliteScheduleRepository) {
         if (!schedules.delete(id)) throw UnknownSchedule()
         return ResponseEntity.noContent().build()
     }
-
-    @ExceptionHandler(UnknownSchedule::class)
-    fun missing() = ResponseEntity.status(404).body(ApiError("SCHEDULE_NOT_FOUND", "Schedule not found"))
-
-    @ExceptionHandler(DuplicateSchedule::class)
-    fun duplicate() = ResponseEntity.status(409).body(ApiError("DUPLICATE_SCHEDULE", "Identical active schedule exists"))
 }
-
-private class UnknownSchedule : RuntimeException()

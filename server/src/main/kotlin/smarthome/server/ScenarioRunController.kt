@@ -5,7 +5,6 @@ import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.*
 import smarthome.domain.InvalidScenario
-import smarthome.domain.ScenarioRun
 import smarthome.infrastructure.SqliteRunRepository
 import java.net.URI
 import java.util.UUID
@@ -15,7 +14,7 @@ import smarthome.domain.RunStatus
 @RestController
 class ScenarioRunController(private val runs: SqliteRunRepository) {
     @PostMapping("/scenarios/{id}/runs", consumes = [MediaType.APPLICATION_JSON_VALUE])
-    fun start(@PathVariable("id") id: String, request: HttpServletRequest): ResponseEntity<ScenarioRun> {
+    fun start(@PathVariable("id") id: String, request: HttpServletRequest): ResponseEntity<ScenarioRunResponse> {
         val body = readJson(request)
         val raw = body.get("requestId")?.textValue()
         val uuid = raw?.let { runCatching { UUID.fromString(it) }.getOrNull() }
@@ -28,19 +27,17 @@ class ScenarioRunController(private val runs: SqliteRunRepository) {
             date.toInstant()
         }
         val run = runs.register(id, uuid.toString(), runAt) ?: throw UnknownScenario()
-        return ResponseEntity.accepted().location(URI.create("/scenario-runs/${run.runId}")).body(run)
+        return ResponseEntity.accepted().location(URI.create("/scenario-runs/${run.runId}")).body(run.response())
     }
 
     @DeleteMapping("/scenario-runs/{id}")
-    fun cancel(@PathVariable("id") id: String): ResponseEntity<*> {
-        val run = runs.cancel(id)
-            ?: return ResponseEntity.status(404).body(ApiError("RUN_NOT_FOUND", "Scenario run not found"))
-        return if (run.status == RunStatus.CANCELLED) ResponseEntity.ok(run)
-            else ResponseEntity.status(409).body(ApiError("RUN_NOT_CANCELLABLE", "Only a pending delayed run can be cancelled"))
+    fun cancel(@PathVariable("id") id: String): ScenarioRunResponse {
+        val run = runs.cancel(id) ?: throw UnknownRun()
+        if (run.status != RunStatus.CANCELLED) throw RunNotCancellable()
+        return run.response()
     }
 
     @GetMapping("/scenario-runs/{id}")
-    fun status(@PathVariable("id") id: String): ResponseEntity<*> =
-        runs.find(id)?.let { ResponseEntity.ok(it) }
-            ?: ResponseEntity.status(404).body(ApiError("RUN_NOT_FOUND", "Scenario run not found"))
+    fun status(@PathVariable("id") id: String): ScenarioRunResponse =
+        runs.find(id)?.response() ?: throw UnknownRun()
 }

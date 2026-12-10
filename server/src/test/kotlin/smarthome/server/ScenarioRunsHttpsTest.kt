@@ -36,6 +36,9 @@ class ScenarioRunsHttpsTest : HttpsFixture() {
         val response = request("POST", runs, body)
         val waiting = response.asJson(202)
         assertEquals("PENDING", waiting["status"].asText())
+        assertEquals(setOf("runId", "scenarioId", "requestId", "status", "completedSteps", "runAt", "failedStep", "error"),
+            waiting.fieldNames().asSequence().toSet())
+        assertEquals(true, waiting["failedStep"].isNull && waiting["error"].isNull)
         assertEquals("2099-12-01T19:00:00Z", waiting["runAt"].asText())
         val path = response.headers().firstValue("Location").get()
         repeat(2) {

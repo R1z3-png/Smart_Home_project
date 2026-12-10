@@ -11,6 +11,10 @@ class SchedulesHttpsTest : HttpsFixture() {
         val response = request("POST", "/schedules", rule)
         val saved = response.asJson(201)
         assertEquals("Europe/Moscow", saved["timeZone"].asText())
+        assertEquals("07:30:00", saved["time"].textValue())
+        assertEquals(setOf("id", "scenarioId", "time", "daysOfWeek", "enabled", "nextRunAt", "lastRunId", "timeZone"),
+            saved.fieldNames().asSequence().toSet())
+        assertEquals(true, saved["lastRunId"].isNull)
         val location = response.headers().firstValue("Location").get()
         assertEquals(saved, request("GET", location).asJson())
         assertEquals(saved, request("GET", "/schedules").asJson().single())
@@ -24,7 +28,8 @@ class SchedulesHttpsTest : HttpsFixture() {
 
     @Test
     fun `invalid local time is rejected`() {
-        request("POST", "/schedules", rule.replace("07:30", "24:00")).expect(400)
+        val error = request("POST", "/schedules", rule.replace("07:30", "24:00")).asJson(400)
+        assertEquals(json.readTree("""{"code":"INVALID_SCENARIO","message":"Expected HH:mm"}"""), error)
     }
 
     @Test

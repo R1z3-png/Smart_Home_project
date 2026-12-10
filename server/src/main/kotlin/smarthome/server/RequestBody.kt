@@ -1,5 +1,6 @@
 package smarthome.server
 
+import com.fasterxml.jackson.core.JsonProcessingException
 import com.fasterxml.jackson.core.JsonParser
 import com.fasterxml.jackson.databind.*
 import jakarta.servlet.http.HttpServletRequest
@@ -12,7 +13,13 @@ internal fun readJson(request: HttpServletRequest): JsonNode {
     val maxBytes = 1024 * 1024
     val body = request.inputStream.readNBytes(maxBytes + 1)
     if (body.size > maxBytes) throw InvalidState()
-    return reader.readTree(body) ?: throw InvalidState()
+    val node = try {
+        reader.readTree(body)
+    } catch (error: JsonProcessingException) {
+        throw InvalidJson()
+    }
+    if (node == null || node.isMissingNode) throw InvalidJson()
+    return node
 }
 
 internal fun parseDeviceUpdate(json: JsonNode): DeviceUpdate {

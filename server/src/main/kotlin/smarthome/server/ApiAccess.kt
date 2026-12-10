@@ -1,5 +1,6 @@
 package smarthome.server
 
+import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
@@ -9,7 +10,7 @@ import java.security.MessageDigest
 import java.time.Duration
 
 @Component
-class ApiAccess(properties: HomeProperties) : OncePerRequestFilter() {
+class ApiAccess(properties: HomeProperties, private val mapper: ObjectMapper) : OncePerRequestFilter() {
     private val secret = properties.token.toByteArray()
     private val recent = mutableMapOf<String, ArrayDeque<Long>>()
     private val minute = Duration.ofMinutes(1).toNanos()
@@ -34,12 +35,12 @@ class ApiAccess(properties: HomeProperties) : OncePerRequestFilter() {
         val header = req.getHeader("Authorization").orEmpty()
         if (!allow(req.remoteAddr)) {
             res.status = 429
-            res.writer.write("""{"code":"RATE_LIMIT","message":"Too many requests"}""")
+            mapper.writeValue(res.writer, ApiError("RATE_LIMIT", "Too many requests"))
         } else if (!header.startsWith("Bearer ", ignoreCase = true) ||
             !MessageDigest.isEqual(secret, header.drop(7).toByteArray())) {
             res.status = 401
             res.setHeader("WWW-Authenticate", "Bearer")
-            res.writer.write("""{"code":"UNAUTHORIZED","message":"Invalid or missing access token"}""")
+            mapper.writeValue(res.writer, ApiError("UNAUTHORIZED", "Invalid or missing access token"))
         } else {
             chain.doFilter(req, res)
         }
