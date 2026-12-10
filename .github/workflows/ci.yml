@@ -22,5 +22,8 @@ jobs:
       - name: Assemble
         run: bash ./gradlew assemble --no-daemon
 
+      - name: Kotlin style
+        run: bash ./gradlew ktlintCheck --no-daemon
+
       - name: Test
         run: bash ./gradlew test --no-daemon
