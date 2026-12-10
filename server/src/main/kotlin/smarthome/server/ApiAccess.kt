@@ -10,7 +10,10 @@ import java.security.MessageDigest
 import java.time.Duration
 
 @Component
-class ApiAccess(properties: HomeProperties, private val mapper: ObjectMapper) : OncePerRequestFilter() {
+class ApiAccess(
+    properties: HomeProperties,
+    private val mapper: ObjectMapper,
+) : OncePerRequestFilter() {
     private val secret = properties.token.toByteArray()
     private val recent = mutableMapOf<String, ArrayDeque<Long>>()
     private val minute = Duration.ofMinutes(1).toNanos()
@@ -30,14 +33,19 @@ class ApiAccess(properties: HomeProperties, private val mapper: ObjectMapper) : 
         return true
     }
 
-    override fun doFilterInternal(req: HttpServletRequest, res: HttpServletResponse, chain: FilterChain) {
+    override fun doFilterInternal(
+        req: HttpServletRequest,
+        res: HttpServletResponse,
+        chain: FilterChain,
+    ) {
         res.contentType = "application/json"
         val header = req.getHeader("Authorization").orEmpty()
         if (!allow(req.remoteAddr)) {
             res.status = 429
             mapper.writeValue(res.writer, ApiError("RATE_LIMIT", "Too many requests"))
         } else if (!header.startsWith("Bearer ", ignoreCase = true) ||
-            !MessageDigest.isEqual(secret, header.drop(7).toByteArray())) {
+            !MessageDigest.isEqual(secret, header.drop(7).toByteArray())
+        ) {
             res.status = 401
             res.setHeader("WWW-Authenticate", "Bearer")
             mapper.writeValue(res.writer, ApiError("UNAUTHORIZED", "Invalid or missing access token"))

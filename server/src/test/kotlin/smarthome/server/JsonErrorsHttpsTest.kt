@@ -8,14 +8,15 @@ class JsonErrorsHttpsTest : HttpsFixture() {
 
     @Test
     fun `malformed JSON has one error on all routes with a request body`() {
-        val routes = listOf(
-            "PATCH" to "/devices/lamp-1/state",
-            "POST" to "/scenarios",
-            "PUT" to "/scenarios/$morningId",
-            "POST" to "/scenarios/$morningId/runs",
-            "POST" to "/schedules",
-            "PATCH" to "/schedules/missing",
-        )
+        val routes =
+            listOf(
+                "PATCH" to "/devices/lamp-1/state",
+                "POST" to "/scenarios",
+                "PUT" to "/scenarios/$morningId",
+                "POST" to "/scenarios/$morningId/runs",
+                "POST" to "/schedules",
+                "PATCH" to "/schedules/missing",
+            )
         for ((method, path) in routes) {
             assertEquals(json.readTree(invalidJson), request(method, path, "{").asJson(400), "$method $path")
         }

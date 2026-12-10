@@ -18,7 +18,12 @@ data class Schedule(
     val timeZone: String = homeZone.id,
 )
 
-fun nextOccurrence(after: Instant, time: LocalTime, days: Set<DayOfWeek>, zone: ZoneId = homeZone): Instant {
+fun nextOccurrence(
+    after: Instant,
+    time: LocalTime,
+    days: Set<DayOfWeek>,
+    zone: ZoneId = homeZone,
+): Instant {
     require(days.isNotEmpty())
     require(time.second == 0 && time.nano == 0)
     val today = after.atZone(zone).toLocalDate()

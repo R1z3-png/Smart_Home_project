@@ -1,36 +1,46 @@
 package smarthome.infrastructure
 
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import smarthome.domain.*
+import smarthome.domain.DeviceUpdate
+import smarthome.domain.InvalidDeviceState
+import smarthome.domain.Playback
+import smarthome.domain.ScenarioAction
+import smarthome.domain.predefinedScenarios
 import java.nio.file.Path
 import java.sql.DriverManager
 
 class SqliteScenarioRepositoryTest {
     @Test
-    fun `stored steps preserve order explicit values and absent fields`(@TempDir dir: Path) {
+    fun `stored steps preserve order explicit values and absent fields`(
+        @TempDir dir: Path,
+    ) {
         val file = dir.resolve("test.db")
         val database = SqliteDatabase.open(file)
         val url = "jdbc:sqlite:$file"
-        val expected = listOf(
-            ScenarioAction("lamp-1", DeviceUpdate(on = false, brightness = 0)),
-            ScenarioAction("tv-1", DeviceUpdate(volume = 0)),
-            ScenarioAction("speaker-1", DeviceUpdate(on = true, volume = 0, playback = Playback.PLAYING))
-        )
+        val expected =
+            listOf(
+                ScenarioAction("lamp-1", DeviceUpdate(on = false, brightness = 0)),
+                ScenarioAction("tv-1", DeviceUpdate(volume = 0)),
+                ScenarioAction("speaker-1", DeviceUpdate(on = true, volume = 0, playback = Playback.PLAYING)),
+            )
         val repo = SqliteScenarioRepository(database)
         val created = repo.create("Copy", expected)
         assertEquals(created, SqliteScenarioRepository(database).find(created.id))
         DriverManager.getConnection(url).use { db ->
             db.createStatement().use { sql ->
-                sql.executeQuery("""SELECT json_type(parameters,'$.on'), json_type(parameters,'$.volume')
-                    FROM scenario_actions WHERE device_id='lamp-1' AND scenario_id='${created.id}'""").use { rows ->
-                    assertTrue(rows.next())
-                    assertEquals("false", rows.getString(1))
-                    assertEquals(null as String?, rows.getString(2))
-                }
+                sql
+                    .executeQuery(
+                        """SELECT json_type(parameters,'$.on'), json_type(parameters,'$.volume')
+                    FROM scenario_actions WHERE device_id='lamp-1' AND scenario_id='${created.id}'""",
+                    ).use { rows ->
+                        assertTrue(rows.next())
+                        assertEquals("false", rows.getString(1))
+                        assertEquals(null as String?, rows.getString(2))
+                    }
                 assertThrows(java.sql.SQLException::class.java) {
                     sql.execute("UPDATE scenario_actions SET parameters='[]'")
                 }
@@ -39,17 +49,22 @@ class SqliteScenarioRepositoryTest {
     }
 
     @Test
-    fun `invalid last action rolls back both scenario and previous steps`(@TempDir dir: Path) {
+    fun `invalid last action rolls back both scenario and previous steps`(
+        @TempDir dir: Path,
+    ) {
         val file = dir.resolve("test.db")
         val database = SqliteDatabase.open(file)
         val devices = SqliteDeviceRepository(database)
         val scenarios = SqliteScenarioRepository(database)
         val before = devices.list()
         assertThrows(InvalidDeviceState::class.java) {
-            scenarios.create("Invalid", listOf(
-                ScenarioAction("lamp-1", DeviceUpdate(on = true)),
-                ScenarioAction("relay-1", DeviceUpdate(volume = 10))
-            ))
+            scenarios.create(
+                "Invalid",
+                listOf(
+                    ScenarioAction("lamp-1", DeviceUpdate(on = true)),
+                    ScenarioAction("relay-1", DeviceUpdate(volume = 10)),
+                ),
+            )
         }
         assertEquals(before, devices.list())
         DriverManager.getConnection("jdbc:sqlite:$file").use { db ->
@@ -57,7 +72,16 @@ class SqliteScenarioRepositoryTest {
                 for (table in listOf("scenarios", "scenario_actions")) {
                     sql.executeQuery("SELECT count(*) FROM $table").use { rows ->
                         rows.next()
-                        assertEquals(if (table == "scenarios") predefinedScenarios.size else predefinedScenarios.sumOf { it.actions.size }, rows.getInt(1))
+                        assertEquals(
+                            if (table ==
+                                "scenarios"
+                            ) {
+                                predefinedScenarios.size
+                            } else {
+                                predefinedScenarios.sumOf { it.actions.size }
+                            },
+                            rows.getInt(1),
+                        )
                     }
                 }
             }

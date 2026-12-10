@@ -12,8 +12,10 @@ class SchedulesHttpsTest : HttpsFixture() {
         val saved = response.asJson(201)
         assertEquals("Europe/Moscow", saved["timeZone"].asText())
         assertEquals("07:30:00", saved["time"].textValue())
-        assertEquals(setOf("id", "scenarioId", "time", "daysOfWeek", "enabled", "nextRunAt", "lastRunId", "timeZone"),
-            saved.fieldNames().asSequence().toSet())
+        assertEquals(
+            setOf("id", "scenarioId", "time", "daysOfWeek", "enabled", "nextRunAt", "lastRunId", "timeZone"),
+            saved.fieldNames().asSequence().toSet(),
+        )
         assertEquals(true, saved["lastRunId"].isNull)
         val location = response.headers().firstValue("Location").get()
         assertEquals(saved, request("GET", location).asJson())
@@ -34,14 +36,24 @@ class SchedulesHttpsTest : HttpsFixture() {
 
     @Test
     fun `rule can be disabled`() {
-        val path = request("POST", "/schedules", rule).expect(201).headers().firstValue("Location").get()
+        val path =
+            request("POST", "/schedules", rule)
+                .expect(201)
+                .headers()
+                .firstValue("Location")
+                .get()
         val disabled = request("PATCH", path, """{"enabled":false}""").asJson()
         assertEquals(false, disabled["enabled"].booleanValue())
     }
 
     @Test
     fun `deleted rule returns not found`() {
-        val path = request("POST", "/schedules", rule).expect(201).headers().firstValue("Location").get()
+        val path =
+            request("POST", "/schedules", rule)
+                .expect(201)
+                .headers()
+                .firstValue("Location")
+                .get()
         request("DELETE", path).expect(204)
         request("GET", path).expect(404)
     }

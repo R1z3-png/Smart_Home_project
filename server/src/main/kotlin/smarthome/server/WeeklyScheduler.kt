@@ -5,7 +5,9 @@ import org.springframework.stereotype.Component
 import smarthome.infrastructure.SqliteScheduleRepository
 
 @Component
-class WeeklyScheduler(private val schedules: SqliteScheduleRepository) {
+class WeeklyScheduler(
+    private val schedules: SqliteScheduleRepository,
+) {
     init {
         schedules.advanceDue(skipMissed = true)
     }

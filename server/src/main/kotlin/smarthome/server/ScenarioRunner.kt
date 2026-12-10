@@ -8,7 +8,9 @@ import smarthome.domain.InvalidScenario
 import smarthome.infrastructure.SqliteRunRepository
 
 @Component
-class ScenarioRunner(private val runs: SqliteRunRepository) {
+class ScenarioRunner(
+    private val runs: SqliteRunRepository,
+) {
     private val log = LoggerFactory.getLogger(javaClass)
 
     init {
@@ -26,11 +28,12 @@ class ScenarioRunner(private val runs: SqliteRunRepository) {
                     runs.executeStep(run.runId, index, action, index == actions.lastIndex)
                 }
             } catch (error: Exception) {
-                val reason = when (error) {
-                    is InvalidDeviceState -> "Command incompatible with current device state"
-                    is InvalidScenario -> "Device unavailable"
-                    else -> "Scenario execution failed"
-                }
+                val reason =
+                    when (error) {
+                        is InvalidDeviceState -> "Command incompatible with current device state"
+                        is InvalidScenario -> "Device unavailable"
+                        else -> "Scenario execution failed"
+                    }
                 log.warn("Scenario run {} failed", run.runId, error)
                 runs.fail(run.runId, reason)
             }

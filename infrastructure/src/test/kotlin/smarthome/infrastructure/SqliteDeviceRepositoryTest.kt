@@ -1,9 +1,11 @@
 package smarthome.infrastructure
 
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import smarthome.domain.*
+import smarthome.domain.DeviceUpdate
 import java.nio.file.Path
 import java.sql.DriverManager
 import java.sql.SQLException
@@ -23,9 +25,12 @@ class SqliteDeviceRepositoryTest {
         sql { db ->
             db.execute("PRAGMA foreign_keys = ON")
             db.executeQuery("SELECT name FROM pragma_table_info('devices')").use { rows ->
-                assertEquals(setOf("id", "name", "room_id", "type", "is_on"), buildSet {
-                    while (rows.next()) add(rows.getString(1))
-                })
+                assertEquals(
+                    setOf("id", "name", "room_id", "type", "is_on"),
+                    buildSet {
+                        while (rows.next()) add(rows.getString(1))
+                    },
+                )
             }
             assertThrows(SQLException::class.java) {
                 db.execute("INSERT INTO light_state(device_id,brightness) VALUES ('relay-1',100)")

@@ -26,7 +26,12 @@ class ScenarioRunsHttpsTest : HttpsFixture() {
 
     @Test
     fun `immediate run cannot be cancelled`() {
-        val location = request("POST", runs, command).expect(202).headers().firstValue("Location").get()
+        val location =
+            request("POST", runs, command)
+                .expect(202)
+                .headers()
+                .firstValue("Location")
+                .get()
         request("DELETE", location).expect(409)
     }
 
@@ -36,8 +41,10 @@ class ScenarioRunsHttpsTest : HttpsFixture() {
         val response = request("POST", runs, body)
         val waiting = response.asJson(202)
         assertEquals("PENDING", waiting["status"].asText())
-        assertEquals(setOf("runId", "scenarioId", "requestId", "status", "completedSteps", "runAt", "failedStep", "error"),
-            waiting.fieldNames().asSequence().toSet())
+        assertEquals(
+            setOf("runId", "scenarioId", "requestId", "status", "completedSteps", "runAt", "failedStep", "error"),
+            waiting.fieldNames().asSequence().toSet(),
+        )
         assertEquals(true, waiting["failedStep"].isNull && waiting["error"].isNull)
         assertEquals("2099-12-01T19:00:00Z", waiting["runAt"].asText())
         val path = response.headers().firstValue("Location").get()

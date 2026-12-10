@@ -12,7 +12,12 @@ class ServerRestartHttpsTest : HttpsFixture() {
         patchDevice("speaker-1", """{"on":true,"volume":35,"playback":"PLAYING"}""").expect(200)
         patchDevice("speaker-1", """{"on":false}""").expect(200)
         val before = states()
-        val path = request("POST", "/scenarios", scenarioBody).expect(201).headers().firstValue("Location").get()
+        val path =
+            request("POST", "/scenarios", scenarioBody)
+                .expect(201)
+                .headers()
+                .firstValue("Location")
+                .get()
         val updated = request("PUT", path, scenarioBody.replace("Evening", "Evening updated")).asJson()
 
         restartServer()
@@ -25,7 +30,12 @@ class ServerRestartHttpsTest : HttpsFixture() {
     @Test
     fun `weekly schedule and accepted delayed run survive restarting on the same database`() {
         val rule = """{"scenarioId":"$morningId","time":"07:30","daysOfWeek":["MONDAY"]}"""
-        val schedulePath = request("POST", "/schedules", rule).expect(201).headers().firstValue("Location").get()
+        val schedulePath =
+            request("POST", "/schedules", rule)
+                .expect(201)
+                .headers()
+                .firstValue("Location")
+                .get()
         val disabled = request("PATCH", schedulePath, """{"enabled":false}""").asJson()
         val command = """{"requestId":"aed79975-ffd2-4614-a5fc-6e62a5feed64","runAt":"2099-12-01T22:00:00Z"}"""
         val response = request("POST", "/scenarios/$morningId/runs", command)

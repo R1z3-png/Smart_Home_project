@@ -1,12 +1,26 @@
 package smarthome.infrastructure
 
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import smarthome.domain.*
+import smarthome.domain.DeviceUpdate
+import smarthome.domain.DuplicateSchedule
+import smarthome.domain.RunStatus
+import smarthome.domain.ScenarioAction
+import smarthome.domain.predefinedScenarios
 import java.nio.file.Path
-import java.time.*
-import java.time.DayOfWeek.*
+import java.time.Clock
+import java.time.DayOfWeek.FRIDAY
+import java.time.DayOfWeek.MONDAY
+import java.time.DayOfWeek.SATURDAY
+import java.time.DayOfWeek.SUNDAY
+import java.time.Duration
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneOffset
 
 class WeeklyScheduleTest {
     @TempDir lateinit var dir: Path
@@ -23,6 +37,7 @@ class WeeklyScheduleTest {
         val busy = runs.register(scenario.id, "busy")!!
         assertEquals(busy.runId, runs.claimNext()!!.runId)
         val due = Instant.parse("2030-01-07T04:30:00Z") // Monday, 07:30 Moscow
+
         fun at(now: Instant) = SqliteScheduleRepository(database, runs, Clock.fixed(now, ZoneOffset.UTC))
         val before = at(due.minusMillis(1))
         val time = LocalTime.of(7, 30)
@@ -60,6 +75,7 @@ class WeeklyScheduleTest {
         val devices = SqliteDeviceRepository(database)
         val runs = SqliteRunRepository(database, devices)
         val friday = Instant.parse("2030-01-11T21:05:00Z") // Saturday, 00:05 Moscow
+
         fun at(now: Instant) = SqliteScheduleRepository(database, runs, Clock.fixed(now, ZoneOffset.UTC))
         val online = at(friday.minusSeconds(1))
         val time = LocalTime.of(0, 5)

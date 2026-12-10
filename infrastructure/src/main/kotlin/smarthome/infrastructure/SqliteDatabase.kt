@@ -3,7 +3,9 @@ package smarthome.infrastructure
 import java.nio.file.Files
 import java.nio.file.Path
 
-class SqliteDatabase private constructor(internal val url: String) {
+class SqliteDatabase private constructor(
+    internal val url: String,
+) {
     companion object {
         fun open(file: Path): SqliteDatabase {
             val path = file.toAbsolutePath()

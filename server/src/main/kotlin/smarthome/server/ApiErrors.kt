@@ -5,29 +5,51 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
-import smarthome.domain.*
+import smarthome.domain.DuplicateSchedule
+import smarthome.domain.InvalidDeviceState
+import smarthome.domain.InvalidScenario
+import smarthome.domain.PredefinedScenarioChange
 import java.sql.SQLException
 
 class InvalidJson : RuntimeException()
+
 class UnknownScenario : RuntimeException()
+
 class UnknownSchedule : RuntimeException()
+
 class UnknownRun : RuntimeException()
+
 class RunNotCancellable : RuntimeException()
+
 class InvalidState : RuntimeException()
+
 class UnknownDevice : RuntimeException()
-data class ApiError(val code: String, val message: String)
+
+data class ApiError(
+    val code: String,
+    val message: String,
+)
 
 @RestControllerAdvice
 class ApiErrors {
     @ExceptionHandler(InvalidJson::class)
     fun invalidJson() = ResponseEntity.badRequest().body(ApiError("INVALID_JSON", "Malformed JSON request body"))
 
-    @ExceptionHandler(InvalidState::class, InvalidDeviceState::class,
-        org.springframework.web.HttpMediaTypeNotSupportedException::class)
+    @ExceptionHandler(
+        InvalidState::class,
+        InvalidDeviceState::class,
+        org.springframework.web.HttpMediaTypeNotSupportedException::class,
+    )
     fun invalid() = ResponseEntity.badRequest().body(ApiError("INVALID_STATE", "Invalid state fields or values for this device"))
 
     @ExceptionHandler(InvalidScenario::class)
-    fun invalidScenario(error: InvalidScenario) = ResponseEntity.badRequest().body(ApiError("INVALID_SCENARIO", error.message ?: "Invalid scenario"))
+    fun invalidScenario(error: InvalidScenario) =
+        ResponseEntity.badRequest().body(
+            ApiError(
+                "INVALID_SCENARIO",
+                error.message ?: "Invalid scenario",
+            ),
+        )
 
     @ExceptionHandler(UnknownScenario::class)
     fun missingScenario() = ResponseEntity.status(HttpStatus.NOT_FOUND).body(ApiError("SCENARIO_NOT_FOUND", "Scenario not found"))

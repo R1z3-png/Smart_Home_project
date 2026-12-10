@@ -6,18 +6,23 @@ import org.junit.jupiter.api.Test
 class DevicesHttpsTest : HttpsFixture() {
     @Test
     fun `new devices expose their initial state`() {
-        val expected = mapOf(
-            "LIGHT" to """{"on":false,"brightness":100}""",
-            "RELAY" to """{"on":false}""",
-            "TV" to """{"on":false,"volume":0}""",
-            "SPEAKER" to """{"on":false,"volume":0,"playback":"STOPPED"}"""
-        )
+        val expected =
+            mapOf(
+                "LIGHT" to """{"on":false,"brightness":100}""",
+                "RELAY" to """{"on":false}""",
+                "TV" to """{"on":false,"volume":0}""",
+                "SPEAKER" to """{"on":false,"volume":0,"playback":"STOPPED"}""",
+            )
         assertEquals(expected.mapValues { json.readTree(it.value) }, states())
     }
 
     @Test
     fun `lamp power and brightness can change independently at both bounds`() {
-        fun patch(body: String, on: Boolean, brightness: Int) {
+        fun patch(
+            body: String,
+            on: Boolean,
+            brightness: Int,
+        ) {
             val state = patchDevice("lamp-1", body).asJson()["state"]
             assertEquals(on, state["on"].booleanValue())
             assertEquals(brightness, state["brightness"].intValue())

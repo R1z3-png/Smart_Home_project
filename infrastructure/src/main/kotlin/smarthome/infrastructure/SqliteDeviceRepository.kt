@@ -1,26 +1,43 @@
 package smarthome.infrastructure
 
-import smarthome.domain.*
+import smarthome.domain.DeviceUpdate
+import smarthome.domain.Lamp
+import smarthome.domain.Playback
+import smarthome.domain.Relay
+import smarthome.domain.Speaker
+import smarthome.domain.Television
+import smarthome.domain.VirtualDevice
+import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.ResultSet
-import java.sql.Connection
 
-class SqliteDeviceRepository(database: SqliteDatabase) {
+class SqliteDeviceRepository(
+    database: SqliteDatabase,
+) {
     private val url = database.url
 
-    fun list(): List<VirtualDevice> = DriverManager.getConnection(url).use { db ->
-        db.createStatement().use { sql ->
-            sql.executeQuery("$selectDevices ORDER BY d.id").use { rows ->
-                buildList { while (rows.next()) add(rows.toDevice()) } // собираем объект устройства из строки SQL
+    fun list(): List<VirtualDevice> =
+        DriverManager.getConnection(url).use { db ->
+            db.createStatement().use { sql ->
+                sql.executeQuery("$selectDevices ORDER BY d.id").use { rows ->
+                    buildList { while (rows.next()) add(rows.toDevice()) } // собираем объект устройства из строки SQL
+                }
             }
         }
-    }
 
-    fun updateState(id: String, patch: DeviceUpdate): VirtualDevice? = writeTransaction(url) { transaction ->
-        updateState(transaction.connection, id, patch)
-    }
+    fun updateState(
+        id: String,
+        patch: DeviceUpdate,
+    ): VirtualDevice? =
+        writeTransaction(url) { transaction ->
+            updateState(transaction.connection, id, patch)
+        }
 
-    internal fun updateState(db: Connection, id: String, patch: DeviceUpdate): VirtualDevice? {
+    internal fun updateState(
+        db: Connection,
+        id: String,
+        patch: DeviceUpdate,
+    ): VirtualDevice? {
         val current = findDevice(db, id) ?: return null
         val updated = patch.applyTo(current)
         db.prepareStatement("UPDATE devices SET is_on = ? WHERE id = ?").use { sql ->
@@ -29,37 +46,44 @@ class SqliteDeviceRepository(database: SqliteDatabase) {
             sql.executeUpdate()
         }
         when (updated) {
-            is Lamp -> db.prepareStatement("UPDATE light_state SET brightness = ? WHERE device_id = ?").use { sql ->
-                sql.setInt(1, updated.brightness)
-                sql.setString(2, id)
-                check(sql.executeUpdate() == 1)
-            }
-            is Television -> db.prepareStatement("UPDATE tv_state SET volume = ? WHERE device_id = ?").use { sql ->
-                sql.setInt(1, updated.volume)
-                sql.setString(2, id)
-                check(sql.executeUpdate() == 1)
-            }
-            is Speaker -> db.prepareStatement("UPDATE speaker_state SET volume = ?, playback = ? WHERE device_id = ?").use { sql ->
-                sql.setInt(1, updated.volume)
-                sql.setString(2, updated.playback.name)
-                sql.setString(3, id)
-                check(sql.executeUpdate() == 1)
-            }
+            is Lamp ->
+                db.prepareStatement("UPDATE light_state SET brightness = ? WHERE device_id = ?").use { sql ->
+                    sql.setInt(1, updated.brightness)
+                    sql.setString(2, id)
+                    check(sql.executeUpdate() == 1)
+                }
+            is Television ->
+                db.prepareStatement("UPDATE tv_state SET volume = ? WHERE device_id = ?").use { sql ->
+                    sql.setInt(1, updated.volume)
+                    sql.setString(2, id)
+                    check(sql.executeUpdate() == 1)
+                }
+            is Speaker ->
+                db.prepareStatement("UPDATE speaker_state SET volume = ?, playback = ? WHERE device_id = ?").use { sql ->
+                    sql.setInt(1, updated.volume)
+                    sql.setString(2, updated.playback.name)
+                    sql.setString(3, id)
+                    check(sql.executeUpdate() == 1)
+                }
             is Relay -> Unit
         }
         return updated
     }
 }
 
-private val selectDevices = """
+private val selectDevices =
+    """
     SELECT d.*, l.brightness, COALESCE(t.volume, s.volume) AS volume, s.playback
     FROM devices d
     LEFT JOIN light_state l ON l.device_id = d.id
     LEFT JOIN tv_state t ON t.device_id = d.id
     LEFT JOIN speaker_state s ON s.device_id = d.id
-""".trimIndent()
+    """.trimIndent()
 
-internal fun findDevice(db: Connection, id: String): VirtualDevice? =
+internal fun findDevice(
+    db: Connection,
+    id: String,
+): VirtualDevice? =
     db.prepareStatement("$selectDevices WHERE d.id = ?").use { sql ->
         sql.setString(1, id)
         sql.executeQuery().use { if (it.next()) it.toDevice() else null }

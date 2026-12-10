@@ -25,10 +25,16 @@ class SmartHomeServer {
     fun scenarios(database: SqliteDatabase) = SqliteScenarioRepository(database)
 
     @Bean
-    fun runs(database: SqliteDatabase, devices: SqliteDeviceRepository) = SqliteRunRepository(database, devices)
+    fun runs(
+        database: SqliteDatabase,
+        devices: SqliteDeviceRepository,
+    ) = SqliteRunRepository(database, devices)
 
     @Bean
-    fun schedules(database: SqliteDatabase, runs: SqliteRunRepository) = SqliteScheduleRepository(database, runs)
+    fun schedules(
+        database: SqliteDatabase,
+        runs: SqliteRunRepository,
+    ) = SqliteScheduleRepository(database, runs)
 }
 
 fun main(args: Array<String>) {
