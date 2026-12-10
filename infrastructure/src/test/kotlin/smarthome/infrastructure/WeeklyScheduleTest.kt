@@ -13,17 +13,17 @@ class WeeklyScheduleTest {
 
     @Test
     fun `occurrence snapshots edited steps once while another run occupies the executor`() {
-        val file = dir.resolve("schedule.db")
-        val devices = SqliteDeviceRepository(file)
-        val scenarios = SqliteScenarioRepository(file, devices)
-        val runs = SqliteRunRepository(file, devices)
+        val database = SqliteDatabase.open(dir.resolve("schedule.db"))
+        val devices = SqliteDeviceRepository(database)
+        val scenarios = SqliteScenarioRepository(database)
+        val runs = SqliteRunRepository(database, devices)
         val old = ScenarioAction("lamp-1", DeviceUpdate(brightness = 20))
         val revised = old.copy(state = DeviceUpdate(brightness = 80))
         val scenario = scenarios.create("Morning", listOf(old))
         val busy = runs.register(scenario.id, "busy")!!
         assertEquals(busy.runId, runs.claimNext()!!.runId)
         val due = Instant.parse("2030-01-07T04:30:00Z") // Monday, 07:30 Moscow
-        fun at(now: Instant) = SqliteScheduleRepository(file, runs, Clock.fixed(now, ZoneOffset.UTC))
+        fun at(now: Instant) = SqliteScheduleRepository(database, runs, Clock.fixed(now, ZoneOffset.UTC))
         val before = at(due.minusMillis(1))
         val time = LocalTime.of(7, 30)
         val days = setOf(MONDAY, FRIDAY)
@@ -56,12 +56,11 @@ class WeeklyScheduleTest {
 
     @Test
     fun `restart skips offline occurrences and skips disabled schedules`() {
-        val file = dir.resolve("restart.db")
-        val devices = SqliteDeviceRepository(file)
-        SqliteScenarioRepository(file, devices)
-        val runs = SqliteRunRepository(file, devices)
+        val database = SqliteDatabase.open(dir.resolve("restart.db"))
+        val devices = SqliteDeviceRepository(database)
+        val runs = SqliteRunRepository(database, devices)
         val friday = Instant.parse("2030-01-11T21:05:00Z") // Saturday, 00:05 Moscow
-        fun at(now: Instant) = SqliteScheduleRepository(file, runs, Clock.fixed(now, ZoneOffset.UTC))
+        fun at(now: Instant) = SqliteScheduleRepository(database, runs, Clock.fixed(now, ZoneOffset.UTC))
         val online = at(friday.minusSeconds(1))
         val time = LocalTime.of(0, 5)
         val scenarioId = predefinedScenarios.first().id

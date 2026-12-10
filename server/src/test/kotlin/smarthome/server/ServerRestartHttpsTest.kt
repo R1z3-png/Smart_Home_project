@@ -21,4 +21,20 @@ class ServerRestartHttpsTest : HttpsFixture() {
         assertEquals(updated, request("GET", path).asJson())
         assertEquals(4, request("GET", "/scenarios").asJson().size())
     }
+
+    @Test
+    fun `weekly schedule and accepted delayed run survive restarting on the same database`() {
+        val rule = """{"scenarioId":"$morningId","time":"07:30","daysOfWeek":["MONDAY"]}"""
+        val schedulePath = request("POST", "/schedules", rule).expect(201).headers().firstValue("Location").get()
+        val disabled = request("PATCH", schedulePath, """{"enabled":false}""").asJson()
+        val command = """{"requestId":"aed79975-ffd2-4614-a5fc-6e62a5feed64","runAt":"2099-12-01T22:00:00Z"}"""
+        val response = request("POST", "/scenarios/$morningId/runs", command)
+        val accepted = response.asJson(202)
+        val runPath = response.headers().firstValue("Location").get()
+
+        restartServer()
+
+        assertEquals(disabled, request("GET", schedulePath).asJson())
+        assertEquals(accepted, request("GET", runPath).asJson())
+    }
 }

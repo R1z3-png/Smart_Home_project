@@ -3,15 +3,14 @@ package smarthome.server
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.stereotype.Component
 import org.springframework.web.filter.OncePerRequestFilter
 import java.security.MessageDigest
 import java.time.Duration
 
 @Component
-class ApiAccess(@Value("\${home.token}") token: String) : OncePerRequestFilter() {
-    private val secret = token.also { require(it.isNotBlank()) { "Configure SMART_HOME_TOKEN" } }.toByteArray()
+class ApiAccess(properties: HomeProperties) : OncePerRequestFilter() {
+    private val secret = properties.token.toByteArray()
     private val recent = mutableMapOf<String, ArrayDeque<Long>>()
     private val minute = Duration.ofMinutes(1).toNanos()
     private var lastCleanup = System.nanoTime()

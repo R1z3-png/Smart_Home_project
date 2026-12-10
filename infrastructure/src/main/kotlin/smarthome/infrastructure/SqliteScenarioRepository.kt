@@ -4,64 +4,19 @@ import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
 import smarthome.domain.*
-import java.nio.file.Path
 import java.sql.Connection
 import java.sql.DriverManager
 import java.time.Instant
 import java.util.UUID
 
-class SqliteScenarioRepository(databaseFile: Path, private val devices: SqliteDeviceRepository) {
-    private val url = "jdbc:sqlite:${databaseFile.toAbsolutePath()}"
-
-    private val json = jacksonObjectMapper().setSerializationInclusion(JsonInclude.Include.NON_NULL)
-
-    init {
-        writeTransaction(url) { sql ->
-            initializeScenarioSchema(sql)
-            sql.connection.prepareStatement("SELECT 1 FROM scenarios WHERE id = ?").use { exists ->
-                for (scenario in predefinedScenarios) {
-                    exists.setString(1, scenario.id)
-                    if (!exists.executeQuery().use { it.next() }) insert(sql.connection, scenario)
-                }
-            }
-        }
-    }
+class SqliteScenarioRepository(database: SqliteDatabase) {
+    private val url = database.url
 
     fun create(name: String, actions: List<ScenarioAction>): Scenario = writeTransaction(url) { sql ->
         require(name.isNotBlank() && actions.isNotEmpty())
         val scenario = Scenario(UUID.randomUUID().toString(), name, ScenarioType.USER, actions)
-        insert(sql.connection, scenario)
+        insertScenario(sql.connection, scenario)
         scenario
-    }
-
-    private fun insert(db: Connection, scenario: Scenario) {
-        val now = Instant.now().toString()
-        db.prepareStatement("INSERT INTO scenarios (id, name, type, created_at, updated_at) VALUES (?, ?, ?, ?, ?)").use {
-            it.setString(1, scenario.id)
-            it.setString(2, scenario.name)
-            it.setString(3, scenario.type.name)
-            it.setString(4, now)
-            it.setString(5, now)
-            it.executeUpdate()
-        }
-        insertActions(db, scenario)
-    }
-
-    private fun insertActions(db: Connection, scenario: Scenario) {
-        db.prepareStatement("""
-            INSERT INTO scenario_actions (scenario_id, position, action_type, device_id, parameters)
-            VALUES (?, ?, 'DEVICE_STATE', ?, ?)
-        """.trimIndent()).use { insert ->
-            scenario.actions.forEachIndexed { index, action ->
-                val device = devices.find(db, action.deviceId) ?: throw InvalidScenario("Unknown device: ${action.deviceId}")
-                action.state.validateFor(device)
-                insert.setString(1, scenario.id)
-                insert.setInt(2, index)
-                insert.setString(3, action.deviceId)
-                insert.setString(4, json.writeValueAsString(action.state))
-                insert.executeUpdate()
-            }
-        }
     }
 
     private fun isEditable(db: Connection, id: String): Boolean =
@@ -133,6 +88,38 @@ class SqliteScenarioRepository(databaseFile: Path, private val devices: SqliteDe
                 }
                 Scenario(id, name, type, actions)
             }
+        }
+    }
+}
+
+private val json = jacksonObjectMapper().setSerializationInclusion(JsonInclude.Include.NON_NULL)
+
+internal fun insertScenario(db: Connection, scenario: Scenario) {
+    val now = Instant.now().toString()
+    db.prepareStatement("INSERT INTO scenarios (id, name, type, created_at, updated_at) VALUES (?, ?, ?, ?, ?)").use {
+        it.setString(1, scenario.id)
+        it.setString(2, scenario.name)
+        it.setString(3, scenario.type.name)
+        it.setString(4, now)
+        it.setString(5, now)
+        it.executeUpdate()
+    }
+    insertActions(db, scenario)
+}
+
+private fun insertActions(db: Connection, scenario: Scenario) {
+    db.prepareStatement("""
+        INSERT INTO scenario_actions (scenario_id, position, action_type, device_id, parameters)
+        VALUES (?, ?, 'DEVICE_STATE', ?, ?)
+    """.trimIndent()).use { insert ->
+        scenario.actions.forEachIndexed { index, action ->
+            val device = findDevice(db, action.deviceId) ?: throw InvalidScenario("Unknown device: ${action.deviceId}")
+            action.state.validateFor(device)
+            insert.setString(1, scenario.id)
+            insert.setInt(2, index)
+            insert.setString(3, action.deviceId)
+            insert.setString(4, json.writeValueAsString(action.state))
+            insert.executeUpdate()
         }
     }
 }

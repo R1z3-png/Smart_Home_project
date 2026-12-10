@@ -1,25 +1,12 @@
 package smarthome.infrastructure
 
 import smarthome.domain.*
-import java.nio.file.Path
 import java.sql.DriverManager
 import java.sql.ResultSet
 import java.sql.Connection
 
-class SqliteDeviceRepository(databaseFile: Path) {
-    private val url = "jdbc:sqlite:${databaseFile.toAbsolutePath()}"
-
-    private val selectDevices = """
-        SELECT d.*, l.brightness, COALESCE(t.volume, s.volume) AS volume, s.playback
-        FROM devices d
-        LEFT JOIN light_state l ON l.device_id = d.id
-        LEFT JOIN tv_state t ON t.device_id = d.id
-        LEFT JOIN speaker_state s ON s.device_id = d.id
-    """.trimIndent()
-
-    init {
-        writeTransaction(url, ::initializeDeviceSchema)
-    }
+class SqliteDeviceRepository(database: SqliteDatabase) {
+    private val url = database.url
 
     fun list(): List<VirtualDevice> = DriverManager.getConnection(url).use { db ->
         db.createStatement().use { sql ->
@@ -34,7 +21,7 @@ class SqliteDeviceRepository(databaseFile: Path) {
     }
 
     internal fun updateState(db: Connection, id: String, patch: DeviceUpdate): VirtualDevice? {
-        val current = find(db, id) ?: return null
+        val current = findDevice(db, id) ?: return null
         val updated = patch.applyTo(current)
         db.prepareStatement("UPDATE devices SET is_on = ? WHERE id = ?").use { sql ->
             sql.setBoolean(1, updated.on)
@@ -62,23 +49,32 @@ class SqliteDeviceRepository(databaseFile: Path) {
         }
         return updated
     }
+}
 
-    internal fun find(db: Connection, id: String): VirtualDevice? = db.prepareStatement("$selectDevices WHERE d.id = ?").use { sql ->
-            sql.setString(1, id)
-            sql.executeQuery().use { if (it.next()) it.toDevice() else null }
-        }
+private val selectDevices = """
+    SELECT d.*, l.brightness, COALESCE(t.volume, s.volume) AS volume, s.playback
+    FROM devices d
+    LEFT JOIN light_state l ON l.device_id = d.id
+    LEFT JOIN tv_state t ON t.device_id = d.id
+    LEFT JOIN speaker_state s ON s.device_id = d.id
+""".trimIndent()
 
-    private fun ResultSet.toDevice(): VirtualDevice {
-        val id = getString("id")
-        val name = getString("name")
-        val room = getString("room_id")
-        val on = getBoolean("is_on")
-        return when (getString("type")) {
-            "LIGHT" -> Lamp(id, name, room, on, getInt("brightness"))
-            "RELAY" -> Relay(id, name, room, on)
-            "TV" -> Television(id, name, room, on, getInt("volume"))
-            "SPEAKER" -> Speaker(id, name, room, on, getInt("volume"), Playback.valueOf(getString("playback")))
-            else -> error("Unknown stored device type")
-        }
+internal fun findDevice(db: Connection, id: String): VirtualDevice? =
+    db.prepareStatement("$selectDevices WHERE d.id = ?").use { sql ->
+        sql.setString(1, id)
+        sql.executeQuery().use { if (it.next()) it.toDevice() else null }
+    }
+
+private fun ResultSet.toDevice(): VirtualDevice {
+    val id = getString("id")
+    val name = getString("name")
+    val room = getString("room_id")
+    val on = getBoolean("is_on")
+    return when (getString("type")) {
+        "LIGHT" -> Lamp(id, name, room, on, getInt("brightness"))
+        "RELAY" -> Relay(id, name, room, on)
+        "TV" -> Television(id, name, room, on, getInt("volume"))
+        "SPEAKER" -> Speaker(id, name, room, on, getInt("volume"), Playback.valueOf(getString("playback")))
+        else -> error("Unknown stored device type")
     }
 }

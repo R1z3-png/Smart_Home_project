@@ -1,35 +1,34 @@
 package smarthome.server
 
 import org.springframework.boot.autoconfigure.SpringBootApplication
+import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.runApplication
 import org.springframework.context.annotation.Bean
-import org.springframework.beans.factory.annotation.Value
+import org.springframework.scheduling.annotation.EnableScheduling
+import smarthome.infrastructure.SqliteDatabase
 import smarthome.infrastructure.SqliteDeviceRepository
+import smarthome.infrastructure.SqliteRunRepository
 import smarthome.infrastructure.SqliteScenarioRepository
-import java.nio.file.Files
-import java.nio.file.Path
+import smarthome.infrastructure.SqliteScheduleRepository
 
-@org.springframework.scheduling.annotation.EnableScheduling
+@EnableScheduling
+@EnableConfigurationProperties(HomeProperties::class)
 @SpringBootApplication(proxyBeanMethods = false)
 class SmartHomeServer {
     @Bean
-    @org.springframework.context.annotation.DependsOn("scenarios")
-    fun runs(@Value("\${home.database}") file: Path, devices: SqliteDeviceRepository) =
-        smarthome.infrastructure.SqliteRunRepository(file, devices)
+    fun database(properties: HomeProperties) = SqliteDatabase.open(properties.database)
 
     @Bean
-    fun schedules(@Value("\${home.database}") file: Path, runs: smarthome.infrastructure.SqliteRunRepository) =
-        smarthome.infrastructure.SqliteScheduleRepository(file, runs)
+    fun devices(database: SqliteDatabase) = SqliteDeviceRepository(database)
 
     @Bean
-    fun scenarios(@Value("\${home.database}") file: Path, devices: SqliteDeviceRepository) =
-        SqliteScenarioRepository(file, devices)
+    fun scenarios(database: SqliteDatabase) = SqliteScenarioRepository(database)
 
     @Bean
-    fun devices(@Value("\${home.database}") file: Path): SqliteDeviceRepository {
-        Files.createDirectories(file.toAbsolutePath().parent)
-        return SqliteDeviceRepository(file)
-    }
+    fun runs(database: SqliteDatabase, devices: SqliteDeviceRepository) = SqliteRunRepository(database, devices)
+
+    @Bean
+    fun schedules(database: SqliteDatabase, runs: SqliteRunRepository) = SqliteScheduleRepository(database, runs)
 }
 
 fun main(args: Array<String>) {

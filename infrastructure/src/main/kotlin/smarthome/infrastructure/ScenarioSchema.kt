@@ -1,5 +1,6 @@
 package smarthome.infrastructure
 
+import smarthome.domain.predefinedScenarios
 import java.sql.Statement
 
 internal fun initializeScenarioSchema(sql: Statement) {
@@ -20,4 +21,10 @@ internal fun initializeScenarioSchema(sql: Statement) {
         )
     """.trimIndent())
 
+    sql.connection.prepareStatement("SELECT 1 FROM scenarios WHERE id = ?").use { exists ->
+        for (scenario in predefinedScenarios) {
+            exists.setString(1, scenario.id)
+            if (!exists.executeQuery().use { it.next() }) insertScenario(sql.connection, scenario)
+        }
+    }
 }

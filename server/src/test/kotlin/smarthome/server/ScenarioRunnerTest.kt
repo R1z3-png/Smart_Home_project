@@ -16,11 +16,11 @@ import java.util.concurrent.Executors
 class ScenarioRunnerTest {
     @Test
     fun `delayed launches use frozen steps, respect due times and recover missed launches`(@TempDir dir: Path) {
-        val file = dir.resolve("delayed.db")
-        val devices = SqliteDeviceRepository(file)
-        val scenarios = SqliteScenarioRepository(file, devices)
+        val database = SqliteDatabase.open(dir.resolve("delayed.db"))
+        val devices = SqliteDeviceRepository(database)
+        val scenarios = SqliteScenarioRepository(database)
         val now = Instant.parse("2030-01-01T10:00:00Z")
-        fun at(time: Instant) = SqliteRunRepository(file, devices, Clock.fixed(time, ZoneOffset.UTC))
+        fun at(time: Instant) = SqliteRunRepository(database, devices, Clock.fixed(time, ZoneOffset.UTC))
         val runs = at(now)
         val scenario = scenarios.create("Evening", listOf(ScenarioAction("relay-1", DeviceUpdate(on = true))))
         val due = now.plusSeconds(60)
@@ -53,10 +53,10 @@ class ScenarioRunnerTest {
 
     @Test
     fun `concurrent retries share one run and failure preserves only completed actions`(@TempDir dir: Path) {
-        val file = dir.resolve("runs.db")
-        val devices = SqliteDeviceRepository(file)
-        val scenarios = SqliteScenarioRepository(file, devices)
-        val runs = SqliteRunRepository(file, devices)
+        val database = SqliteDatabase.open(dir.resolve("runs.db"))
+        val devices = SqliteDeviceRepository(database)
+        val scenarios = SqliteScenarioRepository(database)
+        val runs = SqliteRunRepository(database, devices)
         val runner = ScenarioRunner(runs)
         val scenario = scenarios.create("Failure", listOf(
             ScenarioAction("lamp-1", DeviceUpdate(on = true)),
@@ -81,10 +81,10 @@ class ScenarioRunnerTest {
 
     @Test
     fun `accepted runs keep their steps through replacement deletion and restart`(@TempDir dir: Path) {
-        val file = dir.resolve("runs.db")
-        val devices = SqliteDeviceRepository(file)
-        val scenarios = SqliteScenarioRepository(file, devices)
-        val runs = SqliteRunRepository(file, devices)
+        val database = SqliteDatabase.open(dir.resolve("runs.db"))
+        val devices = SqliteDeviceRepository(database)
+        val scenarios = SqliteScenarioRepository(database)
+        val runs = SqliteRunRepository(database, devices)
         val original = listOf(
             ScenarioAction("relay-1", DeviceUpdate(on = true)),
             ScenarioAction("speaker-1", DeviceUpdate(playback = Playback.PLAYING))
@@ -101,7 +101,7 @@ class ScenarioRunnerTest {
         val second = runs.register(scenario.id, "second")!!
         assertTrue(scenarios.delete(scenario.id))
         assertNull(scenarios.find(scenario.id))
-        val reopened = SqliteRunRepository(file, devices)
+        val reopened = SqliteRunRepository(database, devices)
         assertEquals(original, reopened.actions(first.runId))
         assertEquals(revised, reopened.actions(second.runId))
         ScenarioRunner(reopened).drainQueue()
@@ -113,16 +113,15 @@ class ScenarioRunnerTest {
 
     @Test
     fun `restart fails interrupted run and processes pending run`(@TempDir dir: Path) {
-        val file = dir.resolve("runs.db")
-        val devices = SqliteDeviceRepository(file)
-        val scenarios = SqliteScenarioRepository(file, devices)
-        val runs = SqliteRunRepository(file, devices)
+        val database = SqliteDatabase.open(dir.resolve("runs.db"))
+        val devices = SqliteDeviceRepository(database)
+        val runs = SqliteRunRepository(database, devices)
         val morning = predefinedScenarios.first()
         val first = runs.register(morning.id, UUID.randomUUID().toString())!!
         val second = runs.register(morning.id, UUID.randomUUID().toString())!!
         assertEquals(first.runId, runs.claimNext()!!.runId)
         runs.executeStep(first.runId, 0, morning.actions.first(), false)
-        val reopened = SqliteRunRepository(file, devices)
+        val reopened = SqliteRunRepository(database, devices)
         val runner = ScenarioRunner(reopened)
         assertEquals(RunStatus.FAILED, reopened.find(first.runId)!!.status)
         assertEquals(1, reopened.find(first.runId)!!.completedSteps)

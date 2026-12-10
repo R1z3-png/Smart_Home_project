@@ -13,16 +13,16 @@ class SqliteScenarioRepositoryTest {
     @Test
     fun `stored steps preserve order explicit values and absent fields`(@TempDir dir: Path) {
         val file = dir.resolve("test.db")
-        val devices = SqliteDeviceRepository(file)
+        val database = SqliteDatabase.open(file)
         val url = "jdbc:sqlite:$file"
         val expected = listOf(
             ScenarioAction("lamp-1", DeviceUpdate(on = false, brightness = 0)),
             ScenarioAction("tv-1", DeviceUpdate(volume = 0)),
             ScenarioAction("speaker-1", DeviceUpdate(on = true, volume = 0, playback = Playback.PLAYING))
         )
-        val repo = SqliteScenarioRepository(file, devices)
+        val repo = SqliteScenarioRepository(database)
         val created = repo.create("Copy", expected)
-        assertEquals(created, SqliteScenarioRepository(file, devices).find(created.id))
+        assertEquals(created, SqliteScenarioRepository(database).find(created.id))
         DriverManager.getConnection(url).use { db ->
             db.createStatement().use { sql ->
                 sql.executeQuery("""SELECT json_type(parameters,'$.on'), json_type(parameters,'$.volume')
@@ -41,8 +41,9 @@ class SqliteScenarioRepositoryTest {
     @Test
     fun `invalid last action rolls back both scenario and previous steps`(@TempDir dir: Path) {
         val file = dir.resolve("test.db")
-        val devices = SqliteDeviceRepository(file)
-        val scenarios = SqliteScenarioRepository(file, devices)
+        val database = SqliteDatabase.open(file)
+        val devices = SqliteDeviceRepository(database)
+        val scenarios = SqliteScenarioRepository(database)
         val before = devices.list()
         assertThrows(InvalidDeviceState::class.java) {
             scenarios.create("Invalid", listOf(

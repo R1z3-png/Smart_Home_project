@@ -19,7 +19,7 @@ class SqliteDeviceRepositoryTest {
 
     @Test
     fun `state tables enforce device types`() {
-        SqliteDeviceRepository(file)
+        SqliteDatabase.open(file)
         sql { db ->
             db.execute("PRAGMA foreign_keys = ON")
             db.executeQuery("SELECT name FROM pragma_table_info('devices')").use { rows ->
@@ -35,7 +35,7 @@ class SqliteDeviceRepositoryTest {
 
     @Test
     fun `unknown device leaves all states unchanged`() {
-        val repo = SqliteDeviceRepository(file)
+        val repo = SqliteDeviceRepository(SqliteDatabase.open(file))
         val before = repo.list()
         assertNull(repo.updateState("missing", DeviceUpdate(on = true)))
         assertEquals(before, repo.list())

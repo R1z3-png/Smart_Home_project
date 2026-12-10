@@ -3,7 +3,6 @@ package smarthome.infrastructure
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
 import smarthome.domain.*
-import java.nio.file.Path
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.ResultSet
@@ -12,37 +11,13 @@ import java.time.Instant
 import java.util.UUID
 
 class SqliteRunRepository(
-    databaseFile: Path,
+    database: SqliteDatabase,
     private val devices: SqliteDeviceRepository,
     private val clock: Clock = Clock.systemUTC(),
 ) {
-    private val url = "jdbc:sqlite:${databaseFile.toAbsolutePath()}"
+    private val url = database.url
 
     private val json = jacksonObjectMapper()
-
-    init {
-        writeTransaction(url) { sql ->
-            sql.execute("""
-                CREATE TABLE IF NOT EXISTS scenario_runs (
-                    id TEXT PRIMARY KEY NOT NULL,
-                    scenario_id TEXT NOT NULL,
-                    request_id TEXT UNIQUE NOT NULL,
-                    status TEXT NOT NULL CHECK(status IN ('PENDING','RUNNING','SUCCEEDED','FAILED','CANCELLED','MISSED')),
-                    completed_steps INTEGER NOT NULL DEFAULT 0,
-                    failed_step INTEGER, error TEXT, run_at_ms INTEGER
-                )
-            """.trimIndent())
-            sql.execute("""
-                CREATE TABLE IF NOT EXISTS scenario_run_actions (
-                    run_id TEXT NOT NULL REFERENCES scenario_runs(id) ON DELETE CASCADE,
-                    position INTEGER NOT NULL, device_id TEXT NOT NULL,
-                    action_type TEXT NOT NULL CHECK(action_type='DEVICE_STATE'), parameters TEXT NOT NULL,
-                    PRIMARY KEY(run_id,position)
-                )
-            """.trimIndent())
-            sql.execute("CREATE INDEX IF NOT EXISTS scenario_runs_status ON scenario_runs(status)")
-        }
-    }
 
     fun register(scenarioId: String, requestId: String, runAt: Instant? = null): ScenarioRun? = writeTransaction(url) { sql ->
         val db = sql.connection
