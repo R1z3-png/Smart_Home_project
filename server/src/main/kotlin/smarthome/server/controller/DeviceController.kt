@@ -1,4 +1,4 @@
-package smarthome.server
+package smarthome.server.controller
 
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.MediaType
@@ -8,19 +8,21 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
-import smarthome.domain.repository.DeviceRepository
+import smarthome.server.DeviceEvents
+import smarthome.server.dto.DeviceResponse
+import smarthome.server.dto.response
+import smarthome.server.parseDeviceUpdate
+import smarthome.server.readJson
+import smarthome.server.service.DeviceService
 
 @RestController
 @RequestMapping("/devices", produces = [MediaType.APPLICATION_JSON_VALUE])
 class DeviceController(
-    private val devices: DeviceRepository,
+    private val devices: DeviceService,
     private val events: DeviceEvents,
 ) {
     @GetMapping
-    fun list(): List<DeviceResponse> {
-        val rooms = devices.roomNames()
-        return devices.list().map { it.response(rooms.getValue(it.roomId)) }
-    }
+    fun list(): List<DeviceResponse> = devices.list().map { it.response() }
 
     @GetMapping("/events", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
     fun events(request: HttpServletRequest): SseEmitter = events.subscribe(request.remoteAddr)
@@ -31,11 +33,6 @@ class DeviceController(
         request: HttpServletRequest,
     ): DeviceResponse {
         val patch = parseDeviceUpdate(readJson(request))
-        val device =
-            events.change {
-                val updated = devices.updateState(id, patch) ?: throw UnknownDevice()
-                updated to updated
-            }
-        return device.response(devices.roomNames().getValue(device.roomId))
+        return devices.updateState(id, patch).response()
     }
 }

@@ -1,24 +1,40 @@
-package smarthome.server
+package smarthome.server.service
 
 import org.slf4j.LoggerFactory
-import org.springframework.scheduling.annotation.Scheduled
-import org.springframework.stereotype.Component
+import org.springframework.stereotype.Service
 import smarthome.domain.InvalidDeviceState
 import smarthome.domain.InvalidScenario
+import smarthome.domain.RunStatus
+import smarthome.domain.ScenarioRun
 import smarthome.domain.repository.RunRepository
+import java.time.Instant
+import java.util.UUID
 
-@Component
-class ScenarioRunner(
+@Service
+class ScenarioRunService(
     private val runs: RunRepository,
-    private val events: DeviceEvents? = null,
+    private val changes: DeviceChanges,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
-    init {
+    fun register(
+        id: String,
+        requestId: UUID,
+        runAt: Instant?,
+    ) = runs.register(id, requestId.toString(), runAt) ?: throw UnknownScenario()
+
+    fun find(id: String) = runs.find(id) ?: throw UnknownRun()
+
+    fun cancel(id: String): ScenarioRun {
+        val run = runs.cancel(id) ?: throw UnknownRun()
+        if (run.status != RunStatus.CANCELLED) throw RunNotCancellable()
+        return run
+    }
+
+    fun recoverInterrupted() {
         runs.recoverInterrupted()
     }
 
-    @Scheduled(fixedDelay = 100)
     fun drainQueue() {
         while (!Thread.currentThread().isInterrupted) {
             val run = runs.claimNext() ?: return
@@ -26,14 +42,7 @@ class ScenarioRunner(
                 val actions = runs.actions(run.runId)
                 check(actions.isNotEmpty())
                 for ((index, action) in actions.withIndex()) {
-                    if (events == null) {
-                        runs.executeStep(run.runId, index, action, index == actions.lastIndex)
-                    } else {
-                        events.change {
-                            val updated = runs.executeStep(run.runId, index, action, index == actions.lastIndex)
-                            Unit to updated
-                        }
-                    }
+                    changes.change { runs.executeStep(run.runId, index, action, index == actions.lastIndex) }
                 }
             } catch (error: Exception) {
                 val reason =

@@ -9,21 +9,16 @@ import smarthome.domain.DuplicateSchedule
 import smarthome.domain.InvalidDeviceState
 import smarthome.domain.InvalidScenario
 import smarthome.domain.PredefinedScenarioChange
+import smarthome.server.service.RunNotCancellable
+import smarthome.server.service.UnknownDevice
+import smarthome.server.service.UnknownRun
+import smarthome.server.service.UnknownScenario
+import smarthome.server.service.UnknownSchedule
 import java.sql.SQLException
 
 class InvalidJson : RuntimeException()
 
-class UnknownScenario : RuntimeException()
-
-class UnknownSchedule : RuntimeException()
-
-class UnknownRun : RuntimeException()
-
-class RunNotCancellable : RuntimeException()
-
 class InvalidState : RuntimeException()
-
-class UnknownDevice : RuntimeException()
 
 class EventConnectionsExceeded : RuntimeException()
 

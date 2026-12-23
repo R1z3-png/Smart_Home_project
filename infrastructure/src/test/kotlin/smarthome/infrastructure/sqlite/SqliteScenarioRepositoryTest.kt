@@ -1,4 +1,4 @@
-package smarthome.infrastructure
+package smarthome.infrastructure.sqlite
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -8,7 +8,9 @@ import org.junit.jupiter.api.io.TempDir
 import smarthome.domain.DeviceUpdate
 import smarthome.domain.InvalidDeviceState
 import smarthome.domain.Playback
+import smarthome.domain.Scenario
 import smarthome.domain.ScenarioAction
+import smarthome.domain.ScenarioType
 import smarthome.domain.predefinedScenarios
 import java.nio.file.Path
 import java.sql.DriverManager
@@ -28,7 +30,7 @@ class SqliteScenarioRepositoryTest {
                 ScenarioAction("speaker-1", DeviceUpdate(on = true, volume = 0, playback = Playback.PLAYING)),
             )
         val repo = SqliteScenarioRepository(database)
-        val created = repo.create("Copy", expected)
+        val created = Scenario("copy", "Copy", ScenarioType.USER, expected).also(repo::insert)
         assertEquals(created, SqliteScenarioRepository(database).find(created.id))
         DriverManager.getConnection(url).use { db ->
             db.createStatement().use { sql ->
@@ -58,13 +60,15 @@ class SqliteScenarioRepositoryTest {
         val scenarios = SqliteScenarioRepository(database)
         val before = devices.list()
         assertThrows(InvalidDeviceState::class.java) {
-            scenarios.create(
+            Scenario(
+                "invalid",
                 "Invalid",
+                ScenarioType.USER,
                 listOf(
                     ScenarioAction("lamp-1", DeviceUpdate(on = true)),
                     ScenarioAction("relay-1", DeviceUpdate(volume = 10)),
                 ),
-            )
+            ).also(scenarios::insert)
         }
         assertEquals(before, devices.list())
         DriverManager.getConnection("jdbc:sqlite:$file").use { db ->

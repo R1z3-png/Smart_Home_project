@@ -2,11 +2,11 @@ package smarthome.server.config
 
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
-import smarthome.infrastructure.SqliteDatabase
-import smarthome.infrastructure.SqliteDeviceRepository
-import smarthome.infrastructure.SqliteRunRepository
-import smarthome.infrastructure.SqliteScenarioRepository
-import smarthome.infrastructure.SqliteScheduleRepository
+import smarthome.infrastructure.sqlite.SqliteDatabase
+import smarthome.infrastructure.sqlite.SqliteDeviceRepository
+import smarthome.infrastructure.sqlite.SqliteRunRepository
+import smarthome.infrastructure.sqlite.SqliteScenarioRepository
+import smarthome.infrastructure.sqlite.SqliteScheduleRepository
 import smarthome.server.HomeProperties
 
 @Configuration(proxyBeanMethods = false)

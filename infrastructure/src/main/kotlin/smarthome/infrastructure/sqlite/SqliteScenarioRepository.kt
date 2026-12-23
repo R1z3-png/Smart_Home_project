@@ -1,4 +1,4 @@
-package smarthome.infrastructure
+package smarthome.infrastructure.sqlite
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
@@ -14,23 +14,13 @@ import smarthome.domain.repository.ScenarioRepository
 import java.sql.Connection
 import java.sql.DriverManager
 import java.time.Instant
-import java.util.UUID
 
 class SqliteScenarioRepository(
     database: SqliteDatabase,
 ) : ScenarioRepository {
     private val url = database.url
 
-    override fun create(
-        name: String,
-        actions: List<ScenarioAction>,
-    ): Scenario =
-        writeTransaction(url) { sql ->
-            require(name.isNotBlank() && actions.isNotEmpty())
-            val scenario = Scenario(UUID.randomUUID().toString(), name, ScenarioType.USER, actions)
-            insertScenario(sql.connection, scenario)
-            scenario
-        }
+    override fun insert(scenario: Scenario) = writeTransaction(url) { sql -> insertScenario(sql.connection, scenario) }
 
     private fun isEditable(
         db: Connection,
@@ -45,17 +35,13 @@ class SqliteScenarioRepository(
             }
         }
 
-    override fun replace(
-        id: String,
-        name: String,
-        actions: List<ScenarioAction>,
-    ): Scenario? =
+    override fun replace(scenario: Scenario): Boolean =
         writeTransaction(url) { sql ->
-            require(name.isNotBlank() && actions.isNotEmpty())
+            val id = scenario.id
             val db = sql.connection
-            if (!isEditable(db, id)) return@writeTransaction null
+            if (!isEditable(db, id)) return@writeTransaction false
             db.prepareStatement("UPDATE scenarios SET name=?, updated_at=? WHERE id=?").use {
-                it.setString(1, name)
+                it.setString(1, scenario.name)
                 it.setString(2, Instant.now().toString())
                 it.setString(3, id)
                 it.executeUpdate()
@@ -64,9 +50,8 @@ class SqliteScenarioRepository(
                 it.setString(1, id)
                 it.executeUpdate()
             }
-            val updated = Scenario(id, name, ScenarioType.USER, actions)
-            insertActions(db, updated)
-            updated
+            insertActions(db, scenario)
+            true
         }
 
     override fun delete(id: String): Boolean =

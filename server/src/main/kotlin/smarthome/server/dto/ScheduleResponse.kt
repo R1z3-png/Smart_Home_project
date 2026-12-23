@@ -1,4 +1,4 @@
-package smarthome.server
+package smarthome.server.dto
 
 import smarthome.domain.Schedule
 import java.time.DayOfWeek

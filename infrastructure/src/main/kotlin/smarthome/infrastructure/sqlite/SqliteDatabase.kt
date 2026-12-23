@@ -1,4 +1,4 @@
-package smarthome.infrastructure
+package smarthome.infrastructure.sqlite
 
 import org.flywaydb.core.Flyway
 import java.nio.file.Files

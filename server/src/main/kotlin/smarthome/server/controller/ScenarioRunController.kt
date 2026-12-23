@@ -1,4 +1,4 @@
-package smarthome.server
+package smarthome.server.controller
 
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.MediaType
@@ -9,15 +9,17 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RestController
 import smarthome.domain.InvalidScenario
-import smarthome.domain.RunStatus
-import smarthome.domain.repository.RunRepository
+import smarthome.server.dto.ScenarioRunResponse
+import smarthome.server.dto.response
+import smarthome.server.readJson
+import smarthome.server.service.ScenarioRunService
 import java.net.URI
 import java.time.OffsetDateTime
 import java.util.UUID
 
 @RestController
 class ScenarioRunController(
-    private val runs: RunRepository,
+    private val runs: ScenarioRunService,
 ) {
     @PostMapping("/scenarios/{id}/runs", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun start(
@@ -42,21 +44,17 @@ class ScenarioRunController(
                 }
                 date.toInstant()
             }
-        val run = runs.register(id, uuid.toString(), runAt) ?: throw UnknownScenario()
+        val run = runs.register(id, uuid, runAt)
         return ResponseEntity.accepted().location(URI.create("/scenario-runs/${run.runId}")).body(run.response())
     }
 
     @DeleteMapping("/scenario-runs/{id}")
     fun cancel(
         @PathVariable("id") id: String,
-    ): ScenarioRunResponse {
-        val run = runs.cancel(id) ?: throw UnknownRun()
-        if (run.status != RunStatus.CANCELLED) throw RunNotCancellable()
-        return run.response()
-    }
+    ): ScenarioRunResponse = runs.cancel(id).response()
 
     @GetMapping("/scenario-runs/{id}")
     fun status(
         @PathVariable("id") id: String,
-    ): ScenarioRunResponse = runs.find(id)?.response() ?: throw UnknownRun()
+    ): ScenarioRunResponse = runs.find(id).response()
 }

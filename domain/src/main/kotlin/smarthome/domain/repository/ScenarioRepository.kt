@@ -1,20 +1,13 @@
 package smarthome.domain.repository
 
 import smarthome.domain.Scenario
-import smarthome.domain.ScenarioAction
 import smarthome.domain.ScenarioSummary
 
 interface ScenarioRepository {
-    fun create(
-        name: String,
-        actions: List<ScenarioAction>,
-    ): Scenario
+    fun insert(scenario: Scenario)
 
-    fun replace(
-        id: String,
-        name: String,
-        actions: List<ScenarioAction>,
-    ): Scenario?
+    /** Rejects predefined scenarios inside the write transaction. */
+    fun replace(scenario: Scenario): Boolean
 
     fun delete(id: String): Boolean
 

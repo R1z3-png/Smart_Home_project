@@ -1,4 +1,4 @@
-package smarthome.infrastructure
+package smarthome.infrastructure.sqlite
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
@@ -9,7 +9,9 @@ import org.junit.jupiter.api.io.TempDir
 import smarthome.domain.DeviceUpdate
 import smarthome.domain.DuplicateSchedule
 import smarthome.domain.RunStatus
+import smarthome.domain.Scenario
 import smarthome.domain.ScenarioAction
+import smarthome.domain.ScenarioType
 import smarthome.domain.predefinedScenarios
 import java.nio.file.Path
 import java.time.Clock
@@ -33,7 +35,7 @@ class WeeklyScheduleTest {
         val runs = SqliteRunRepository(database, devices)
         val old = ScenarioAction("lamp-1", DeviceUpdate(brightness = 20))
         val revised = old.copy(state = DeviceUpdate(brightness = 80))
-        val scenario = scenarios.create("Morning", listOf(old))
+        val scenario = Scenario("morning-user", "Morning", ScenarioType.USER, listOf(old)).also(scenarios::insert)
         val busy = runs.register(scenario.id, "busy")!!
         assertEquals(busy.runId, runs.claimNext()!!.runId)
         val due = Instant.parse("2030-01-07T04:30:00Z") // Monday, 07:30 Moscow
@@ -47,7 +49,7 @@ class WeeklyScheduleTest {
         assertThrows(DuplicateSchedule::class.java) { before.create(scenario.id, time, days.reversed().toSet()) }
         before.advanceDue()
         assertNull(before.find(rule.id)!!.lastRunId)
-        scenarios.replace(scenario.id, "Morning", listOf(revised))
+        scenarios.replace(scenario.copy(actions = listOf(revised)))
         val online = at(due)
         online.advanceDue()
         val registered = online.find(rule.id)!!

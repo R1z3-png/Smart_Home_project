@@ -7,6 +7,8 @@ import org.springframework.stereotype.Component
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import smarthome.domain.VirtualDevice
 import smarthome.domain.repository.DeviceRepository
+import smarthome.server.dto.response
+import smarthome.server.service.DeviceChanges
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
@@ -15,7 +17,7 @@ import java.util.concurrent.TimeUnit
 class DeviceEvents(
     private val devices: DeviceRepository,
     private val properties: HomeProperties,
-) {
+) : DeviceChanges {
     private class Subscriber(
         val ip: String,
         val emitter: SseEmitter,
@@ -42,13 +44,11 @@ class DeviceEvents(
     }
 
     @Synchronized
-    fun <T> change(action: () -> Pair<T, VirtualDevice?>): T {
-        val (result, device) = action()
-        if (device != null) {
-            val response = device.response(devices.roomNames().getValue(device.roomId))
-            subscribers.toList().forEach { send(it, "device-updated", response) }
-        }
-        return result
+    override fun change(action: () -> VirtualDevice): VirtualDevice {
+        val device = action()
+        val response = device.response(devices.roomNames().getValue(device.roomId))
+        subscribers.toList().forEach { send(it, "device-updated", response) }
+        return device
     }
 
     @Scheduled(fixedDelay = 15000)

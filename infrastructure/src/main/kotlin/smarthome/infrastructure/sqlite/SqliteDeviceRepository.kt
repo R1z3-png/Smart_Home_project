@@ -1,4 +1,4 @@
-package smarthome.infrastructure
+package smarthome.infrastructure.sqlite
 
 import smarthome.domain.DeviceUpdate
 import smarthome.domain.Lamp

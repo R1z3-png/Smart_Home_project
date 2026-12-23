@@ -32,6 +32,35 @@ flowchart LR
     Infra -.->|"планируются интеграции"| Providers
 ```
 
+## Как выполняются команды
+
+```mermaid
+flowchart TD
+    subgraph Server["server"]
+        Http["Контроллеры REST"] --> Services["DeviceService · ScenarioService<br/>ScenarioRunService · ScheduleService"]
+        Jobs["ScenarioRunner · WeeklyScheduler"] --> Services
+        Services --> Events["DeviceEvents · поток SSE"]
+        Config["Конфигурация Spring"]
+    end
+    subgraph Domain["domain"]
+        Rules["Модели и правила"]
+        Ports["Интерфейсы репозиториев"]
+    end
+    subgraph Infra["infrastructure"]
+        Impl["Репозитории SQLite"]
+    end
+    Services --> Rules
+    Services --> Ports
+    Events --> Ports
+    Config -->|"создаёт"| Impl
+    Impl -->|"реализуют"| Ports
+    Impl -->|"транзакции"| DB[(SQLite)]
+```
+
+Контроллеры разбирают HTTP-запросы и формируют ответы. Сервисы координируют операции и применяют правила из `domain`. Spring передаёт им реализации интерфейсов при запуске. Для тестирования сервиса можно подставить хранилище в памяти.
+
+Например, при запуске сценария `ScenarioRunService` регистрирует запрос через `RunRepository`. Фоновый обработчик `ScenarioRunner` вызывает сервис для обработки очереди. При выполнении шага SQLite сохраняет состояние устройства и прогресс запуска в одной транзакции. После успешной записи подписчики получают обновление через SSE.
+
 ## Что реализовано
 
 В Docker Compose бэкенд работает в одном контейнере. Файл SQLite и данные для HTTPS и авторизации находятся в постоянном томе. На компьютере порт доступен только через локальный интерфейс.

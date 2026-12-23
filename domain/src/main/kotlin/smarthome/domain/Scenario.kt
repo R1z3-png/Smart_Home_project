@@ -22,7 +22,13 @@ data class Scenario(
     val name: String,
     val type: ScenarioType,
     val actions: List<ScenarioAction>,
-)
+) {
+    init {
+        if (name.isBlank()) throw InvalidScenario("Scenario name is required")
+        if (actions.isEmpty()) throw InvalidScenario("At least one action is required")
+        if (actions.any { it.deviceId.isBlank() }) throw InvalidScenario("Device id is required")
+    }
+}
 
 class PredefinedScenarioChange : RuntimeException()
 

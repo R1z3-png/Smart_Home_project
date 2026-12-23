@@ -17,10 +17,13 @@ import smarthome.domain.RunStatus
 import smarthome.domain.ScenarioAction
 import smarthome.domain.Speaker
 import smarthome.domain.predefinedScenarios
-import smarthome.infrastructure.SqliteDatabase
-import smarthome.infrastructure.SqliteDeviceRepository
-import smarthome.infrastructure.SqliteRunRepository
-import smarthome.infrastructure.SqliteScenarioRepository
+import smarthome.infrastructure.sqlite.SqliteDatabase
+import smarthome.infrastructure.sqlite.SqliteDeviceRepository
+import smarthome.infrastructure.sqlite.SqliteRunRepository
+import smarthome.infrastructure.sqlite.SqliteScenarioRepository
+import smarthome.server.scheduler.ScenarioRunner
+import smarthome.server.service.ScenarioRunService
+import smarthome.server.service.ScenarioService
 import java.nio.file.Path
 import java.time.Clock
 import java.time.Instant
@@ -41,7 +44,7 @@ class ScenarioRunnerTest {
 
         fun at(time: Instant) = SqliteRunRepository(database, devices, Clock.fixed(time, ZoneOffset.UTC))
         val runs = at(now)
-        val scenario = scenarios.create("Evening", listOf(ScenarioAction("relay-1", DeviceUpdate(on = true))))
+        val scenario = ScenarioService(scenarios).create("Evening", listOf(ScenarioAction("relay-1", DeviceUpdate(on = true))))
         val due = now.plusSeconds(60)
         val first = runs.register(scenario.id, "delayed", due)!!
         val cancelled = runs.register(scenario.id, "cancel", due)!!
@@ -51,7 +54,7 @@ class ScenarioRunnerTest {
         assertThrows(InvalidScenario::class.java) { runs.register(scenario.id, "past", now) }
         val immediate = runs.register(predefinedScenarios.first().id, "now")!!
         assertEquals(immediate.runId, runs.claimNext()!!.runId)
-        scenarios.replace(scenario.id, "Edited", listOf(ScenarioAction("relay-1", DeviceUpdate(on = false))))
+        ScenarioService(scenarios).replace(scenario.id, "Edited", listOf(ScenarioAction("relay-1", DeviceUpdate(on = false))))
         scenarios.delete(scenario.id)
         val before = at(due.minusMillis(1))
         before.recoverInterrupted()
@@ -84,9 +87,9 @@ class ScenarioRunnerTest {
         val devices = SqliteDeviceRepository(database)
         val scenarios = SqliteScenarioRepository(database)
         val runs = SqliteRunRepository(database, devices)
-        val runner = ScenarioRunner(runs)
+        val runner = ScenarioRunner(ScenarioRunService(runs) { action -> action() })
         val scenario =
-            scenarios.create(
+            ScenarioService(scenarios).create(
                 "Failure",
                 listOf(
                     ScenarioAction("lamp-1", DeviceUpdate(on = true)),
@@ -136,7 +139,7 @@ class ScenarioRunnerTest {
                 ScenarioAction("relay-1", DeviceUpdate(on = true)),
                 ScenarioAction("speaker-1", DeviceUpdate(playback = Playback.PLAYING)),
             )
-        val scenario = scenarios.create("Original", original)
+        val scenario = ScenarioService(scenarios).create("Original", original)
         val first = runs.register(scenario.id, "first")!!
         val revised =
             listOf(
@@ -144,17 +147,19 @@ class ScenarioRunnerTest {
                 original.first().copy(state = DeviceUpdate(on = false)),
             )
         assertThrows(InvalidDeviceState::class.java) {
-            scenarios.replace(scenario.id, "Bad", listOf(original.first(), ScenarioAction("relay-1", DeviceUpdate(volume = 10))))
+            ScenarioService(
+                scenarios,
+            ).replace(scenario.id, "Bad", listOf(original.first(), ScenarioAction("relay-1", DeviceUpdate(volume = 10))))
         }
         assertEquals(scenario, scenarios.find(scenario.id))
-        assertEquals(revised, scenarios.replace(scenario.id, "Revised", revised)!!.actions)
+        assertEquals(revised, ScenarioService(scenarios).replace(scenario.id, "Revised", revised).actions)
         val second = runs.register(scenario.id, "second")!!
         assertTrue(scenarios.delete(scenario.id))
         assertNull(scenarios.find(scenario.id))
         val reopened = SqliteRunRepository(database, devices)
         assertEquals(original, reopened.actions(first.runId))
         assertEquals(revised, reopened.actions(second.runId))
-        ScenarioRunner(reopened).drainQueue()
+        ScenarioRunner(ScenarioRunService(reopened) { action -> action() }).drainQueue()
         assertEquals(2, reopened.find(first.runId)!!.failedStep)
         assertEquals(RunStatus.SUCCEEDED, reopened.find(second.runId)!!.status)
         assertEquals(reopened.find(first.runId), reopened.register(scenario.id, "first"))
@@ -174,7 +179,7 @@ class ScenarioRunnerTest {
         assertEquals(first.runId, runs.claimNext()!!.runId)
         runs.executeStep(first.runId, 0, morning.actions.first(), false)
         val reopened = SqliteRunRepository(database, devices)
-        val runner = ScenarioRunner(reopened)
+        val runner = ScenarioRunner(ScenarioRunService(reopened) { action -> action() })
         assertEquals(RunStatus.FAILED, reopened.find(first.runId)!!.status)
         assertEquals(1, reopened.find(first.runId)!!.completedSteps)
         assertEquals(RunStatus.PENDING, reopened.find(second.runId)!!.status)

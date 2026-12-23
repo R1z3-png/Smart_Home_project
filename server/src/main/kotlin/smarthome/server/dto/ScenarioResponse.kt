@@ -1,4 +1,4 @@
-package smarthome.server
+package smarthome.server.dto
 
 import com.fasterxml.jackson.annotation.JsonInclude
 import smarthome.domain.ActionType

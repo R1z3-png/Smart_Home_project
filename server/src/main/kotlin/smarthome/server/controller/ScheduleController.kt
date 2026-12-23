@@ -1,4 +1,4 @@
-package smarthome.server
+package smarthome.server.controller
 
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.MediaType
@@ -12,7 +12,10 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import smarthome.domain.InvalidScenario
 import smarthome.domain.homeZone
-import smarthome.domain.repository.ScheduleRepository
+import smarthome.server.dto.ScheduleResponse
+import smarthome.server.dto.response
+import smarthome.server.readJson
+import smarthome.server.service.ScheduleService
 import java.net.URI
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -20,7 +23,7 @@ import java.time.LocalTime
 @RestController
 @RequestMapping("/schedules", produces = [MediaType.APPLICATION_JSON_VALUE])
 class ScheduleController(
-    private val schedules: ScheduleRepository,
+    private val schedules: ScheduleService,
 ) {
     @GetMapping
     fun list() = schedules.list().map { it.response() }
@@ -28,7 +31,7 @@ class ScheduleController(
     @GetMapping("/{id}")
     fun read(
         @PathVariable id: String,
-    ) = schedules.find(id)?.response() ?: throw UnknownSchedule()
+    ) = schedules.find(id).response()
 
     @PostMapping(consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun create(request: HttpServletRequest): ResponseEntity<ScheduleResponse> {
@@ -37,21 +40,20 @@ class ScheduleController(
             throw InvalidScenario("Expected a schedule definition")
         }
         val scenarioId = body["scenarioId"]?.textValue()
-        if (scenarioId.isNullOrBlank()) throw InvalidScenario("Expected scenarioId")
+        if (scenarioId == null) throw InvalidScenario("Expected scenarioId")
         if (body.has("timeZone") && body["timeZone"].textValue() != homeZone.id) {
             throw InvalidScenario("Expected Europe/Moscow")
         }
         val rawTime = body["time"]?.textValue().orEmpty()
         if (!Regex("([01][0-9]|2[0-3]):[0-5][0-9]").matches(rawTime)) throw InvalidScenario("Expected HH:mm")
         val values = body["daysOfWeek"]
-        if (values == null || !values.isArray || values.size() !in 1..7) throw InvalidScenario("Expected 1 to 7 weekdays")
+        if (values == null || !values.isArray) throw InvalidScenario("Expected 1 to 7 weekdays")
         val days =
             values
                 .map { value ->
                     DayOfWeek.entries.find { it.name == value.textValue() } ?: throw InvalidScenario("Invalid weekday")
-                }.toSet()
-        if (days.size != values.size()) throw InvalidScenario("Duplicate weekday")
-        val rule = schedules.create(scenarioId, LocalTime.parse(rawTime), days) ?: throw UnknownScenario()
+                }
+        val rule = schedules.create(scenarioId, LocalTime.parse(rawTime), days)
         return ResponseEntity.created(URI.create("/schedules/${rule.id}")).body(rule.response())
     }
 
@@ -64,14 +66,14 @@ class ScheduleController(
         if (!body.isObject || body.size() != 1 || body["enabled"]?.isBoolean != true) {
             throw InvalidScenario("Expected boolean enabled")
         }
-        return schedules.setEnabled(id, body["enabled"].booleanValue())?.response() ?: throw UnknownSchedule()
+        return schedules.setEnabled(id, body["enabled"].booleanValue()).response()
     }
 
     @DeleteMapping("/{id}")
     fun delete(
         @PathVariable id: String,
     ): ResponseEntity<Void> {
-        if (!schedules.delete(id)) throw UnknownSchedule()
+        schedules.delete(id)
         return ResponseEntity.noContent().build()
     }
 }

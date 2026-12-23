@@ -1,4 +1,4 @@
-package smarthome.server
+package smarthome.server.controller
 
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.http.MediaType
@@ -12,13 +12,18 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import smarthome.domain.InvalidScenario
 import smarthome.domain.ScenarioAction
-import smarthome.domain.repository.ScenarioRepository
+import smarthome.server.dto.ScenarioResponse
+import smarthome.server.dto.ScenarioSummaryResponse
+import smarthome.server.dto.response
+import smarthome.server.parseDeviceUpdate
+import smarthome.server.readJson
+import smarthome.server.service.ScenarioService
 import java.net.URI
 
 @RestController
 @RequestMapping("/scenarios", produces = [MediaType.APPLICATION_JSON_VALUE])
 class ScenarioController(
-    private val scenarios: ScenarioRepository,
+    private val scenarios: ScenarioService,
 ) {
     @GetMapping
     fun list(): List<ScenarioSummaryResponse> = scenarios.list().map { it.response() }
@@ -36,14 +41,14 @@ class ScenarioController(
         request: HttpServletRequest,
     ): ScenarioResponse {
         val (name, actions) = parseDefinition(request)
-        return scenarios.replace(id, name, actions)?.response() ?: throw UnknownScenario()
+        return scenarios.replace(id, name, actions).response()
     }
 
     @DeleteMapping("/{id}")
     fun delete(
         @PathVariable("id") id: String,
     ): ResponseEntity<Void> {
-        if (!scenarios.delete(id)) throw UnknownScenario()
+        scenarios.delete(id)
         return ResponseEntity.noContent().build()
     }
 
@@ -53,9 +58,9 @@ class ScenarioController(
             throw InvalidScenario("Expected name and actions")
         }
         val name = json["name"].textValue()
-        if (name.isNullOrBlank()) throw InvalidScenario("Scenario name is required")
+        if (name == null) throw InvalidScenario("Scenario name is required")
         val steps = json["actions"]
-        if (!steps.isArray || steps.isEmpty) throw InvalidScenario("At least one action is required")
+        if (!steps.isArray) throw InvalidScenario("At least one action is required")
         val actions =
             steps.map { step ->
                 if (!step.isObject ||
@@ -65,7 +70,7 @@ class ScenarioController(
                     throw InvalidScenario("Invalid DEVICE_STATE action")
                 }
                 val deviceId = step["deviceId"].textValue()
-                if (deviceId.isNullOrBlank()) throw InvalidScenario("Device id is required")
+                if (deviceId == null) throw InvalidScenario("Device id is required")
                 ScenarioAction(deviceId, parseDeviceUpdate(step["state"]))
             }
         return name to actions
@@ -74,5 +79,5 @@ class ScenarioController(
     @GetMapping("/{id}")
     fun read(
         @PathVariable("id") id: String,
-    ): ScenarioResponse = scenarios.find(id)?.response() ?: throw UnknownScenario()
+    ): ScenarioResponse = scenarios.find(id).response()
 }
