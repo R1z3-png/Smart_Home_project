@@ -2,11 +2,14 @@ services:
   backend:
     build: .
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:${SMART_HOME_PORT:-8080}:8080"
     environment:
       SMART_HOME_BIND: 0.0.0.0
       SMART_HOME_DB: /state/home.db
       SMART_HOME_KEYSTORE: file:/state/credentials/server.p12
+      SMART_HOME_EVENT_CONNECTIONS: "${SMART_HOME_EVENT_CONNECTIONS:-10}"
+      SMART_HOME_EVENT_CONNECTIONS_PER_IP: "${SMART_HOME_EVENT_CONNECTIONS_PER_IP:-5}"
+      SMART_HOME_SCHEDULER_POOL_SIZE: "${SMART_HOME_SCHEDULER_POOL_SIZE:-2}"
     volumes:
       - state:/state
       - ./docker/import:/import:ro
