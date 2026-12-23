@@ -10,6 +10,7 @@ import smarthome.domain.Scenario
 import smarthome.domain.ScenarioAction
 import smarthome.domain.ScenarioSummary
 import smarthome.domain.ScenarioType
+import smarthome.domain.repository.ScenarioRepository
 import java.sql.Connection
 import java.sql.DriverManager
 import java.time.Instant
@@ -17,10 +18,10 @@ import java.util.UUID
 
 class SqliteScenarioRepository(
     database: SqliteDatabase,
-) {
+) : ScenarioRepository {
     private val url = database.url
 
-    fun create(
+    override fun create(
         name: String,
         actions: List<ScenarioAction>,
     ): Scenario =
@@ -44,7 +45,7 @@ class SqliteScenarioRepository(
             }
         }
 
-    fun replace(
+    override fun replace(
         id: String,
         name: String,
         actions: List<ScenarioAction>,
@@ -68,7 +69,7 @@ class SqliteScenarioRepository(
             updated
         }
 
-    fun delete(id: String): Boolean =
+    override fun delete(id: String): Boolean =
         writeTransaction(url) { sql ->
             val db = sql.connection
             if (!isEditable(db, id)) return@writeTransaction false
@@ -78,7 +79,7 @@ class SqliteScenarioRepository(
             }
         }
 
-    fun list(): List<ScenarioSummary> =
+    override fun list(): List<ScenarioSummary> =
         DriverManager.getConnection(url).use { db ->
             db.createStatement().use { sql ->
                 sql.executeQuery("SELECT id, name, type FROM scenarios ORDER BY type, created_at, id").use { rows ->
@@ -91,7 +92,7 @@ class SqliteScenarioRepository(
             }
         }
 
-    fun find(id: String): Scenario? =
+    override fun find(id: String): Scenario? =
         DriverManager.getConnection(url).use { db ->
             db
                 .prepareStatement(

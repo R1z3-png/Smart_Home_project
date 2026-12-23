@@ -7,16 +7,17 @@ import smarthome.domain.Relay
 import smarthome.domain.Speaker
 import smarthome.domain.Television
 import smarthome.domain.VirtualDevice
+import smarthome.domain.repository.DeviceRepository
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.ResultSet
 
 class SqliteDeviceRepository(
     database: SqliteDatabase,
-) {
+) : DeviceRepository {
     private val url = database.url
 
-    fun roomNames(): Map<String, String> =
+    override fun roomNames(): Map<String, String> =
         DriverManager.getConnection(url).use { db ->
             db.createStatement().use { sql ->
                 sql.executeQuery("SELECT id, name FROM rooms").use { rows ->
@@ -25,7 +26,7 @@ class SqliteDeviceRepository(
             }
         }
 
-    fun list(): List<VirtualDevice> =
+    override fun list(): List<VirtualDevice> =
         DriverManager.getConnection(url).use { db ->
             db.createStatement().use { sql ->
                 sql.executeQuery("$selectDevices ORDER BY d.id").use { rows ->
@@ -34,7 +35,7 @@ class SqliteDeviceRepository(
             }
         }
 
-    fun updateState(
+    override fun updateState(
         id: String,
         patch: DeviceUpdate,
     ): VirtualDevice? =

@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import smarthome.domain.InvalidScenario
 import smarthome.domain.homeZone
-import smarthome.infrastructure.SqliteScheduleRepository
+import smarthome.domain.repository.ScheduleRepository
 import java.net.URI
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -20,7 +20,7 @@ import java.time.LocalTime
 @RestController
 @RequestMapping("/schedules", produces = [MediaType.APPLICATION_JSON_VALUE])
 class ScheduleController(
-    private val schedules: SqliteScheduleRepository,
+    private val schedules: ScheduleRepository,
 ) {
     @GetMapping
     fun list() = schedules.list().map { it.response() }

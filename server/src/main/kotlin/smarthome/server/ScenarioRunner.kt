@@ -5,13 +5,12 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import smarthome.domain.InvalidDeviceState
 import smarthome.domain.InvalidScenario
-import smarthome.infrastructure.SqliteRunRepository
+import smarthome.domain.repository.RunRepository
 
 @Component
 class ScenarioRunner(
-    private val runs: SqliteRunRepository,
+    private val runs: RunRepository,
     private val events: DeviceEvents? = null,
-    private val devices: smarthome.infrastructure.SqliteDeviceRepository? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -27,12 +26,12 @@ class ScenarioRunner(
                 val actions = runs.actions(run.runId)
                 check(actions.isNotEmpty())
                 for ((index, action) in actions.withIndex()) {
-                    if (events == null || devices == null) {
+                    if (events == null) {
                         runs.executeStep(run.runId, index, action, index == actions.lastIndex)
                     } else {
                         events.change {
-                            runs.executeStep(run.runId, index, action, index == actions.lastIndex)
-                            Unit to devices.list().first { it.id == action.deviceId }
+                            val updated = runs.executeStep(run.runId, index, action, index == actions.lastIndex)
+                            Unit to updated
                         }
                     }
                 }

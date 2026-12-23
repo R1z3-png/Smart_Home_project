@@ -12,13 +12,13 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import smarthome.domain.InvalidScenario
 import smarthome.domain.ScenarioAction
-import smarthome.infrastructure.SqliteScenarioRepository
+import smarthome.domain.repository.ScenarioRepository
 import java.net.URI
 
 @RestController
 @RequestMapping("/scenarios", produces = [MediaType.APPLICATION_JSON_VALUE])
 class ScenarioController(
-    private val scenarios: SqliteScenarioRepository,
+    private val scenarios: ScenarioRepository,
 ) {
     @GetMapping
     fun list(): List<ScenarioSummaryResponse> = scenarios.list().map { it.response() }

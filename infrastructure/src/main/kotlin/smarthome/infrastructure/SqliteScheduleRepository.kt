@@ -3,6 +3,7 @@ package smarthome.infrastructure
 import smarthome.domain.DuplicateSchedule
 import smarthome.domain.Schedule
 import smarthome.domain.nextOccurrence
+import smarthome.domain.repository.ScheduleRepository
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.ResultSet
@@ -18,10 +19,10 @@ class SqliteScheduleRepository(
     database: SqliteDatabase,
     private val runs: SqliteRunRepository,
     private val clock: Clock = Clock.systemUTC(),
-) {
+) : ScheduleRepository {
     private val url = database.url
 
-    fun create(
+    override fun create(
         scenarioId: String,
         time: LocalTime,
         days: Set<DayOfWeek>,
@@ -46,7 +47,7 @@ class SqliteScheduleRepository(
             find(sql.connection, id)
         }
 
-    fun list(): List<Schedule> =
+    override fun list(): List<Schedule> =
         DriverManager.getConnection(url).use { db ->
             db.createStatement().use { sql ->
                 sql.executeQuery("SELECT * FROM schedules ORDER BY rowid").use { rows ->
@@ -55,7 +56,7 @@ class SqliteScheduleRepository(
             }
         }
 
-    fun find(id: String): Schedule? = DriverManager.getConnection(url).use { find(it, id) }
+    override fun find(id: String): Schedule? = DriverManager.getConnection(url).use { find(it, id) }
 
     private fun find(
         db: Connection,
@@ -66,7 +67,7 @@ class SqliteScheduleRepository(
             it.executeQuery().use { rows -> if (rows.next()) rows.schedule() else null }
         }
 
-    fun setEnabled(
+    override fun setEnabled(
         id: String,
         enabled: Boolean,
     ): Schedule? =
@@ -82,7 +83,7 @@ class SqliteScheduleRepository(
             rule.copy(enabled = enabled, nextRunAt = next)
         }
 
-    fun delete(id: String): Boolean =
+    override fun delete(id: String): Boolean =
         writeTransaction(url) { sql ->
             sql.connection.prepareStatement("DELETE FROM schedules WHERE id=?").use {
                 it.setString(1, id)
@@ -90,7 +91,7 @@ class SqliteScheduleRepository(
             }
         }
 
-    fun advanceDue(skipMissed: Boolean = false) =
+    override fun advanceDue(skipMissed: Boolean) =
         writeTransaction(url) { sql ->
             val now = clock.instant()
             val due =

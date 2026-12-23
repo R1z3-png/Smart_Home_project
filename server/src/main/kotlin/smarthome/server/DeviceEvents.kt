@@ -6,14 +6,14 @@ import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import smarthome.domain.VirtualDevice
-import smarthome.infrastructure.SqliteDeviceRepository
+import smarthome.domain.repository.DeviceRepository
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
 @Component
 class DeviceEvents(
-    private val devices: SqliteDeviceRepository,
+    private val devices: DeviceRepository,
     private val properties: HomeProperties,
 ) {
     private class Subscriber(

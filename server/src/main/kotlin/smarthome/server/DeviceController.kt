@@ -8,12 +8,12 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
-import smarthome.infrastructure.SqliteDeviceRepository
+import smarthome.domain.repository.DeviceRepository
 
 @RestController
 @RequestMapping("/devices", produces = [MediaType.APPLICATION_JSON_VALUE])
 class DeviceController(
-    private val devices: SqliteDeviceRepository,
+    private val devices: DeviceRepository,
     private val events: DeviceEvents,
 ) {
     @GetMapping

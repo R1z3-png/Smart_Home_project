@@ -7,6 +7,7 @@ import smarthome.domain.InvalidScenario
 import smarthome.domain.RunStatus
 import smarthome.domain.ScenarioAction
 import smarthome.domain.ScenarioRun
+import smarthome.domain.repository.RunRepository
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.ResultSet
@@ -18,15 +19,15 @@ class SqliteRunRepository(
     database: SqliteDatabase,
     private val devices: SqliteDeviceRepository,
     private val clock: Clock = Clock.systemUTC(),
-) {
+) : RunRepository {
     private val url = database.url
 
     private val json = jacksonObjectMapper()
 
-    fun register(
+    override fun register(
         scenarioId: String,
         requestId: String,
-        runAt: Instant? = null,
+        runAt: Instant?,
     ): ScenarioRun? =
         writeTransaction(url) { sql ->
             val db = sql.connection
@@ -81,7 +82,7 @@ class SqliteRunRepository(
         return run
     }
 
-    fun actions(runId: String): List<ScenarioAction> =
+    override fun actions(runId: String): List<ScenarioAction> =
         DriverManager.getConnection(url).use { db ->
             db.prepareStatement("SELECT device_id,parameters FROM scenario_run_actions WHERE run_id=? ORDER BY position").use {
                 it.setString(1, runId)
@@ -97,7 +98,7 @@ class SqliteRunRepository(
             }
         }
 
-    fun find(id: String): ScenarioRun? =
+    override fun find(id: String): ScenarioRun? =
         DriverManager.getConnection(url).use { db ->
             db.prepareStatement("SELECT * FROM scenario_runs WHERE id=?").use {
                 it.setString(1, id)
@@ -105,7 +106,7 @@ class SqliteRunRepository(
             }
         }
 
-    fun cancel(id: String): ScenarioRun? =
+    override fun cancel(id: String): ScenarioRun? =
         writeTransaction(url) { sql ->
             sql.connection
                 .prepareStatement(
@@ -123,7 +124,7 @@ class SqliteRunRepository(
             }
         }
 
-    fun recoverInterrupted() =
+    override fun recoverInterrupted() =
         writeTransaction(url) { sql ->
             sql.connection.prepareStatement("UPDATE scenario_runs SET status='MISSED' WHERE status='PENDING' AND run_at_ms<=?").use {
                 it.setLong(1, clock.millis())
@@ -132,7 +133,7 @@ class SqliteRunRepository(
             sql.executeUpdate("UPDATE scenario_runs SET status='FAILED', error='Server restarted during execution' WHERE status='RUNNING'")
         }
 
-    fun claimNext(): ScenarioRun? =
+    override fun claimNext(): ScenarioRun? =
         writeTransaction(url) { sql ->
             sql.connection
                 .prepareStatement(
@@ -147,14 +148,14 @@ class SqliteRunRepository(
                 }
         }
 
-    fun executeStep(
+    override fun executeStep(
         id: String,
         index: Int,
         action: ScenarioAction,
         last: Boolean,
     ) = writeTransaction(url) { sql ->
         val db = sql.connection
-        devices.updateState(db, action.deviceId, action.state) ?: throw InvalidScenario("Device no longer exists")
+        val updated = devices.updateState(db, action.deviceId, action.state) ?: throw InvalidScenario("Device no longer exists")
         db
             .prepareStatement(
                 """
@@ -168,9 +169,10 @@ class SqliteRunRepository(
                 it.setInt(4, index)
                 check(it.executeUpdate() == 1)
             }
+        updated
     }
 
-    fun fail(
+    override fun fail(
         id: String,
         reason: String,
     ) = writeTransaction(url) { sql ->

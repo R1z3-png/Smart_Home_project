@@ -10,14 +10,14 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RestController
 import smarthome.domain.InvalidScenario
 import smarthome.domain.RunStatus
-import smarthome.infrastructure.SqliteRunRepository
+import smarthome.domain.repository.RunRepository
 import java.net.URI
 import java.time.OffsetDateTime
 import java.util.UUID
 
 @RestController
 class ScenarioRunController(
-    private val runs: SqliteRunRepository,
+    private val runs: RunRepository,
 ) {
     @PostMapping("/scenarios/{id}/runs", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun start(
