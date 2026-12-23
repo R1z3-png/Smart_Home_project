@@ -1,0 +1,21 @@
+services:
+  backend:
+    build: .
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      SMART_HOME_BIND: 0.0.0.0
+      SMART_HOME_DB: /state/home.db
+      SMART_HOME_KEYSTORE: file:/state/credentials/server.p12
+    volumes:
+      - state:/state
+      - ./docker/import:/import:ro
+    healthcheck:
+      test: ["CMD", "sh", "/opt/check.sh"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  state:
