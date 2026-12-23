@@ -36,5 +36,8 @@ jobs:
       - name: Kotlin style
         run: bash ./gradlew ktlintCheck --no-daemon
 
+      - name: Android Lint
+        run: bash ./gradlew :android-app:app:lintDebug :android-app:data:lintDebug --no-daemon
+
       - name: Test
         run: bash ./gradlew test --no-daemon
