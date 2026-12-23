@@ -16,6 +16,15 @@ class SqliteDeviceRepository(
 ) {
     private val url = database.url
 
+    fun roomNames(): Map<String, String> =
+        DriverManager.getConnection(url).use { db ->
+            db.createStatement().use { sql ->
+                sql.executeQuery("SELECT id, name FROM rooms").use { rows ->
+                    buildMap { while (rows.next()) put(rows.getString("id"), rows.getString("name")) }
+                }
+            }
+        }
+
     fun list(): List<VirtualDevice> =
         DriverManager.getConnection(url).use { db ->
             db.createStatement().use { sql ->

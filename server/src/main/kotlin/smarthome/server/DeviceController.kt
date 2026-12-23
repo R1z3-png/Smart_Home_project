@@ -7,15 +7,23 @@ import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
 import smarthome.infrastructure.SqliteDeviceRepository
 
 @RestController
 @RequestMapping("/devices", produces = [MediaType.APPLICATION_JSON_VALUE])
 class DeviceController(
     private val devices: SqliteDeviceRepository,
+    private val events: DeviceEvents,
 ) {
     @GetMapping
-    fun list() = devices.list().map { it.response() }
+    fun list(): List<DeviceResponse> {
+        val rooms = devices.roomNames()
+        return devices.list().map { it.response(rooms.getValue(it.roomId)) }
+    }
+
+    @GetMapping("/events", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
+    fun events(request: HttpServletRequest): SseEmitter = events.subscribe(request.remoteAddr)
 
     @PatchMapping("/{id}/state", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun updateState(
@@ -23,6 +31,11 @@ class DeviceController(
         request: HttpServletRequest,
     ): DeviceResponse {
         val patch = parseDeviceUpdate(readJson(request))
-        return devices.updateState(id, patch)?.response() ?: throw UnknownDevice()
+        val device =
+            events.change {
+                val updated = devices.updateState(id, patch) ?: throw UnknownDevice()
+                updated to updated
+            }
+        return device.response(devices.roomNames().getValue(device.roomId))
     }
 }

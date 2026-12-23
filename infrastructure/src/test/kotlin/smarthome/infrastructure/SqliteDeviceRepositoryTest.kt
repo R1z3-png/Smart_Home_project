@@ -15,6 +15,13 @@ class SqliteDeviceRepositoryTest {
     @TempDir lateinit var directory: Path
     private val file get() = directory.resolve("home.db")
 
+    @Test
+    fun `room names are read from the database`() {
+        val repo = SqliteDeviceRepository(SqliteDatabase.open(file))
+        sql { it.execute("INSERT INTO rooms(id, name) VALUES ('room-2', 'Kitchen')") }
+        assertEquals("Kitchen", repo.roomNames()["room-2"])
+    }
+
     private fun sql(block: (Statement) -> Unit) {
         DriverManager.getConnection("jdbc:sqlite:$file").use { db -> db.createStatement().use(block) }
     }

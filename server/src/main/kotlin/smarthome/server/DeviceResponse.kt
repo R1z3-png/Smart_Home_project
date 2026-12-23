@@ -11,6 +11,7 @@ data class DeviceResponse(
     val id: String,
     val name: String,
     val roomId: String,
+    val roomName: String,
     val type: String,
     val state: DeviceStateResponse,
 )
@@ -37,10 +38,10 @@ data class SpeakerStateResponse(
     val playback: Playback,
 ) : DeviceStateResponse
 
-internal fun VirtualDevice.response() =
+internal fun VirtualDevice.response(roomName: String) =
     when (this) {
-        is Lamp -> DeviceResponse(id, name, roomId, "LIGHT", LampStateResponse(on, brightness))
-        is Relay -> DeviceResponse(id, name, roomId, "RELAY", RelayStateResponse(on))
-        is Television -> DeviceResponse(id, name, roomId, "TV", TelevisionStateResponse(on, volume))
-        is Speaker -> DeviceResponse(id, name, roomId, "SPEAKER", SpeakerStateResponse(on, volume, playback))
+        is Lamp -> DeviceResponse(id, name, roomId, roomName, "LIGHT", LampStateResponse(on, brightness))
+        is Relay -> DeviceResponse(id, name, roomId, roomName, "RELAY", RelayStateResponse(on))
+        is Television -> DeviceResponse(id, name, roomId, roomName, "TV", TelevisionStateResponse(on, volume))
+        is Speaker -> DeviceResponse(id, name, roomId, roomName, "SPEAKER", SpeakerStateResponse(on, volume, playback))
     }

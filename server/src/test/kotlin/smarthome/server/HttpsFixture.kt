@@ -121,6 +121,17 @@ abstract class HttpsFixture {
         return client.send(builder.build(), HttpResponse.BodyHandlers.ofString())
     }
 
+    protected fun eventStream(): HttpResponse<java.io.InputStream> {
+        val uri = URI.create("https://localhost:${context.webServer.port}/devices/events")
+        val request =
+            HttpRequest
+                .newBuilder(uri)
+                .header("Authorization", "Bearer test-token")
+                .GET()
+                .build()
+        return client.send(request, HttpResponse.BodyHandlers.ofInputStream())
+    }
+
     protected fun HttpResponse<String>.expect(code: Int): HttpResponse<String> {
         assertEquals(code, statusCode(), body())
         return this

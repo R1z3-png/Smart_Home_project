@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Smart Home API
-  description: Each client IP may send up to 60 requests per rolling minute.
+  description: Each client IP may send up to 60 ordinary requests and 30 device event connection attempts per rolling minute, in separate budgets.
   version: '0.10.0'
 servers:
   - url: https://localhost:8080
@@ -9,6 +9,24 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /devices/events:
+    get:
+      operationId: subscribeDeviceEvents
+      summary: Subscribe to device snapshots and changes
+      description: |
+        Opens an SSE stream. The first event is `snapshot` with a JSON array of Device objects.
+        Subsequent `device-updated` events contain one Device object. `heartbeat` events keep
+        the connection alive. Reconnect to receive a fresh snapshot; event history is not retained.
+        At most 10 connections are accepted globally and 5 per client IP by default.
+      responses:
+        '200':
+          description: Event stream
+          content:
+            text/event-stream:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Error401' }
+        '429': { $ref: '#/components/responses/Error429' }
+        '500': { $ref: '#/components/responses/Error500' }
   /devices:
     get:
       operationId: listDevices
@@ -326,11 +344,12 @@ components:
         lastRunId: { type: string, format: uuid, nullable: true, description: Most recently enqueued occurrence }
     Lamp:
       type: object
-      required: [id, name, roomId, type, state]
+      required: [id, name, roomId, roomName, type, state]
       properties:
         id: { type: string }
         name: { type: string }
         roomId: { type: string }
+        roomName: { type: string, description: Name of the room containing the device }
         type: { type: string, enum: [LIGHT] }
         state:
           $ref: '#/components/schemas/LampState'
@@ -375,11 +394,12 @@ components:
         - { $ref: '#/components/schemas/SpeakerPatch' }
     Relay:
       type: object
-      required: [id, name, roomId, type, state]
+      required: [id, name, roomId, roomName, type, state]
       properties:
         id: { type: string }
         name: { type: string }
         roomId: { type: string }
+        roomName: { type: string, description: Name of the room containing the device }
         type: { type: string, enum: [RELAY] }
         state:
           allOf:
@@ -394,11 +414,12 @@ components:
         'on': { type: boolean }
     Television:
       type: object
-      required: [id, name, roomId, type, state]
+      required: [id, name, roomId, roomName, type, state]
       properties:
         id: { type: string }
         name: { type: string }
         roomId: { type: string }
+        roomName: { type: string, description: Name of the room containing the device }
         type: { type: string, enum: [TV] }
         state:
           allOf:
@@ -414,11 +435,12 @@ components:
         volume: { type: integer, minimum: 0, maximum: 100 }
     Speaker:
       type: object
-      required: [id, name, roomId, type, state]
+      required: [id, name, roomId, roomName, type, state]
       properties:
         id: { type: string }
         name: { type: string }
         roomId: { type: string }
+        roomName: { type: string, description: Name of the room containing the device }
         type: { type: string, enum: [SPEAKER] }
         state:
           allOf:

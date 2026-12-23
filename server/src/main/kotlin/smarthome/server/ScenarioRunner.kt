@@ -10,6 +10,8 @@ import smarthome.infrastructure.SqliteRunRepository
 @Component
 class ScenarioRunner(
     private val runs: SqliteRunRepository,
+    private val events: DeviceEvents? = null,
+    private val devices: smarthome.infrastructure.SqliteDeviceRepository? = null,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
@@ -25,7 +27,14 @@ class ScenarioRunner(
                 val actions = runs.actions(run.runId)
                 check(actions.isNotEmpty())
                 for ((index, action) in actions.withIndex()) {
-                    runs.executeStep(run.runId, index, action, index == actions.lastIndex)
+                    if (events == null || devices == null) {
+                        runs.executeStep(run.runId, index, action, index == actions.lastIndex)
+                    } else {
+                        events.change {
+                            runs.executeStep(run.runId, index, action, index == actions.lastIndex)
+                            Unit to devices.list().first { it.id == action.deviceId }
+                        }
+                    }
                 }
             } catch (error: Exception) {
                 val reason =

@@ -5,6 +5,22 @@ import org.junit.jupiter.api.Test
 
 class DevicesHttpsTest : HttpsFixture() {
     @Test
+    fun `device list includes room names for every device`() {
+        val devices = request("GET", "/devices").asJson()
+        assertEquals(4, devices.size())
+        devices.forEach {
+            assertEquals("room-1", it["roomId"].asText())
+            assertEquals("Гостиная", it["roomName"].asText())
+        }
+    }
+
+    @Test
+    fun `updated device includes its room name`() {
+        val device = patchDevice("lamp-1", """{"on":true}""").asJson()
+        assertEquals("Гостиная", device["roomName"].asText())
+    }
+
+    @Test
     fun `new devices expose their initial state`() {
         val expected =
             mapOf(

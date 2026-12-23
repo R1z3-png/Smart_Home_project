@@ -16,19 +16,24 @@ class ApiAccess(
 ) : OncePerRequestFilter() {
     private val secret = properties.token.toByteArray()
     private val recent = mutableMapOf<String, ArrayDeque<Long>>()
+    private val eventRecent = mutableMapOf<String, ArrayDeque<Long>>()
     private val minute = Duration.ofMinutes(1).toNanos()
     private var lastCleanup = System.nanoTime()
 
     @Synchronized
-    private fun allow(ip: String): Boolean {
+    private fun allow(
+        ip: String,
+        event: Boolean,
+    ): Boolean {
         val now = System.nanoTime()
         if (now - lastCleanup >= minute) {
             recent.entries.removeIf { now - it.value.last() >= minute }
+            eventRecent.entries.removeIf { now - it.value.last() >= minute }
             lastCleanup = now
         }
-        val times = recent.getOrPut(ip) { ArrayDeque() }
+        val times = (if (event) eventRecent else recent).getOrPut(ip) { ArrayDeque() }
         while (times.isNotEmpty() && now - times.first() >= minute) times.removeFirst()
-        if (times.size >= 60) return false
+        if (times.size >= if (event) 30 else 60) return false
         times.addLast(now)
         return true
     }
@@ -40,8 +45,9 @@ class ApiAccess(
     ) {
         res.contentType = "application/json"
         val header = req.getHeader("Authorization").orEmpty()
-        if (!allow(req.remoteAddr)) {
+        if (!allow(req.remoteAddr, req.method == "GET" && req.requestURI == "${req.contextPath}/devices/events")) {
             res.status = 429
+            res.setHeader("Retry-After", "60")
             mapper.writeValue(res.writer, ApiError("RATE_LIMIT", "Too many requests"))
         } else if (!header.startsWith("Bearer ", ignoreCase = true) ||
             !MessageDigest.isEqual(secret, header.drop(7).toByteArray())

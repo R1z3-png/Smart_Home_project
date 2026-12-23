@@ -25,6 +25,8 @@ class InvalidState : RuntimeException()
 
 class UnknownDevice : RuntimeException()
 
+class EventConnectionsExceeded : RuntimeException()
+
 data class ApiError(
     val code: String,
     val message: String,
@@ -32,6 +34,13 @@ data class ApiError(
 
 @RestControllerAdvice
 class ApiErrors {
+    @ExceptionHandler(EventConnectionsExceeded::class)
+    fun eventConnectionsExceeded() =
+        ResponseEntity
+            .status(429)
+            .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+            .body(ApiError("RATE_LIMIT", "Too many event connections"))
+
     @ExceptionHandler(InvalidJson::class)
     fun invalidJson() = ResponseEntity.badRequest().body(ApiError("INVALID_JSON", "Malformed JSON request body"))
 
