@@ -11,6 +11,7 @@ activity-compose = "1.12.4"
 compose-bom = "2026.06.00"
 
 [libraries]
+flyway-core = { module = "org.flywaydb:flyway-core" }
 spring-bom = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
 jackson-kotlin = { module = "com.fasterxml.jackson.module:jackson-module-kotlin" }
 spring-boot-web = { module = "org.springframework.boot:spring-boot-starter-web", version.ref = "spring-boot" }
