@@ -1,8 +1,8 @@
 package smarthome.domain.repository
 
+import smarthome.domain.Device
 import smarthome.domain.ScenarioAction
 import smarthome.domain.ScenarioRun
-import smarthome.domain.VirtualDevice
 import java.time.Instant
 
 interface RunRepository {
@@ -22,13 +22,14 @@ interface RunRepository {
 
     fun claimNext(): ScenarioRun?
 
-    /** Commits the device update and run progress together. */
-    fun executeStep(
+    /** Computes the local state and commits it with run progress. The transform must not perform I/O. */
+    fun commitStep(
         id: String,
         index: Int,
-        action: ScenarioAction,
+        deviceId: String,
         last: Boolean,
-    ): VirtualDevice
+        transform: (Device) -> Device,
+    ): Device
 
     fun fail(
         id: String,

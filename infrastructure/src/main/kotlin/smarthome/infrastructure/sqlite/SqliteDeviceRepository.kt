@@ -1,12 +1,11 @@
 package smarthome.infrastructure.sqlite
 
-import smarthome.domain.DeviceUpdate
+import smarthome.domain.Device
 import smarthome.domain.Lamp
 import smarthome.domain.Playback
 import smarthome.domain.Relay
 import smarthome.domain.Speaker
 import smarthome.domain.Television
-import smarthome.domain.VirtualDevice
 import smarthome.domain.repository.DeviceRepository
 import java.sql.Connection
 import java.sql.DriverManager
@@ -26,7 +25,7 @@ class SqliteDeviceRepository(
             }
         }
 
-    override fun list(): List<VirtualDevice> =
+    override fun list(): List<Device> =
         DriverManager.getConnection(url).use { db ->
             db.createStatement().use { sql ->
                 sql.executeQuery("$selectDevices ORDER BY d.id").use { rows ->
@@ -37,19 +36,19 @@ class SqliteDeviceRepository(
 
     override fun updateState(
         id: String,
-        patch: DeviceUpdate,
-    ): VirtualDevice? =
+        transform: (Device) -> Device,
+    ): Device? =
         writeTransaction(url) { transaction ->
-            updateState(transaction.connection, id, patch)
+            updateState(transaction.connection, id, transform)
         }
 
     internal fun updateState(
         db: Connection,
         id: String,
-        patch: DeviceUpdate,
-    ): VirtualDevice? {
+        transform: (Device) -> Device,
+    ): Device? {
         val current = findDevice(db, id) ?: return null
-        val updated = patch.applyTo(current)
+        val updated = transform(current)
         db.prepareStatement("UPDATE devices SET is_on = ? WHERE id = ?").use { sql ->
             sql.setBoolean(1, updated.on)
             sql.setString(2, id)
@@ -93,13 +92,13 @@ private val selectDevices =
 internal fun findDevice(
     db: Connection,
     id: String,
-): VirtualDevice? =
+): Device? =
     db.prepareStatement("$selectDevices WHERE d.id = ?").use { sql ->
         sql.setString(1, id)
         sql.executeQuery().use { if (it.next()) it.toDevice() else null }
     }
 
-private fun ResultSet.toDevice(): VirtualDevice {
+private fun ResultSet.toDevice(): Device {
     val id = getString("id")
     val name = getString("name")
     val room = getString("room_id")

@@ -17,11 +17,14 @@ import smarthome.domain.RunStatus
 import smarthome.domain.ScenarioAction
 import smarthome.domain.Speaker
 import smarthome.domain.predefinedScenarios
+import smarthome.infrastructure.adapter.virtual.VirtualDeviceAdapter
 import smarthome.infrastructure.sqlite.SqliteDatabase
 import smarthome.infrastructure.sqlite.SqliteDeviceRepository
 import smarthome.infrastructure.sqlite.SqliteRunRepository
 import smarthome.infrastructure.sqlite.SqliteScenarioRepository
 import smarthome.server.scheduler.ScenarioRunner
+import smarthome.server.service.DeviceAdapterRegistry
+import smarthome.server.service.DeviceCommandService
 import smarthome.server.service.ScenarioRunService
 import smarthome.server.service.ScenarioService
 import java.nio.file.Path
@@ -33,6 +36,8 @@ import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 
 class ScenarioRunnerTest {
+    private val commands = DeviceCommandService(DeviceAdapterRegistry(VirtualDeviceAdapter()))
+
     @Test
     fun `delayed launches use frozen steps, respect due times and recover missed launches`(
         @TempDir dir: Path,
@@ -63,7 +68,8 @@ class ScenarioRunnerTest {
         val claimed = online.claimNext()!!
         assertEquals(first.runId, claimed.runId)
         assertEquals(RunStatus.RUNNING, online.cancel(first.runId)!!.status)
-        online.executeStep(first.runId, 0, online.actions(first.runId).single(), true)
+        val step = online.actions(first.runId).single()
+        online.commitStep(first.runId, 0, step.deviceId, true) { commands.execute(it, step.state) }
         assertTrue(
             devices
                 .list()
@@ -87,7 +93,7 @@ class ScenarioRunnerTest {
         val devices = SqliteDeviceRepository(database)
         val scenarios = SqliteScenarioRepository(database)
         val runs = SqliteRunRepository(database, devices)
-        val runner = ScenarioRunner(ScenarioRunService(runs) { action -> action() })
+        val runner = ScenarioRunner(ScenarioRunService(runs, commands) { action -> action() })
         val scenario =
             ScenarioService(scenarios).create(
                 "Failure",
@@ -159,7 +165,7 @@ class ScenarioRunnerTest {
         val reopened = SqliteRunRepository(database, devices)
         assertEquals(original, reopened.actions(first.runId))
         assertEquals(revised, reopened.actions(second.runId))
-        ScenarioRunner(ScenarioRunService(reopened) { action -> action() }).drainQueue()
+        ScenarioRunner(ScenarioRunService(reopened, commands) { action -> action() }).drainQueue()
         assertEquals(2, reopened.find(first.runId)!!.failedStep)
         assertEquals(RunStatus.SUCCEEDED, reopened.find(second.runId)!!.status)
         assertEquals(reopened.find(first.runId), reopened.register(scenario.id, "first"))
@@ -177,9 +183,10 @@ class ScenarioRunnerTest {
         val first = runs.register(morning.id, UUID.randomUUID().toString())!!
         val second = runs.register(morning.id, UUID.randomUUID().toString())!!
         assertEquals(first.runId, runs.claimNext()!!.runId)
-        runs.executeStep(first.runId, 0, morning.actions.first(), false)
+        val step = morning.actions.first()
+        runs.commitStep(first.runId, 0, step.deviceId, false) { commands.execute(it, step.state) }
         val reopened = SqliteRunRepository(database, devices)
-        val runner = ScenarioRunner(ScenarioRunService(reopened) { action -> action() })
+        val runner = ScenarioRunner(ScenarioRunService(reopened, commands) { action -> action() })
         assertEquals(RunStatus.FAILED, reopened.find(first.runId)!!.status)
         assertEquals(1, reopened.find(first.runId)!!.completedSteps)
         assertEquals(RunStatus.PENDING, reopened.find(second.runId)!!.status)

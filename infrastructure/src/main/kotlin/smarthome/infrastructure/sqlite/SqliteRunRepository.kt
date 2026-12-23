@@ -2,6 +2,7 @@ package smarthome.infrastructure.sqlite
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
+import smarthome.domain.Device
 import smarthome.domain.DeviceUpdate
 import smarthome.domain.InvalidScenario
 import smarthome.domain.RunStatus
@@ -148,14 +149,15 @@ class SqliteRunRepository(
                 }
         }
 
-    override fun executeStep(
+    override fun commitStep(
         id: String,
         index: Int,
-        action: ScenarioAction,
+        deviceId: String,
         last: Boolean,
+        transform: (Device) -> Device,
     ) = writeTransaction(url) { sql ->
         val db = sql.connection
-        val updated = devices.updateState(db, action.deviceId, action.state) ?: throw InvalidScenario("Device no longer exists")
+        val updated = devices.updateState(db, deviceId, transform) ?: throw InvalidScenario("Device no longer exists")
         db
             .prepareStatement(
                 """

@@ -66,7 +66,7 @@ class WeeklyScheduleTest {
         scenarios.delete(scenario.id)
         assertTrue(online.list().isEmpty())
         assertEquals(listOf(revised), runs.actions(id))
-        runs.executeStep(busy.runId, 0, old, true)
+        runs.commitStep(busy.runId, 0, old.deviceId, true) { old.state.applyTo(it) }
         assertEquals(id, runs.claimNext()!!.runId)
         assertNull(runs.claimNext())
     }

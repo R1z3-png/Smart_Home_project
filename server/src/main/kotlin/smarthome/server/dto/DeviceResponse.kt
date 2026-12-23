@@ -1,11 +1,11 @@
 package smarthome.server.dto
 
+import smarthome.domain.Device
 import smarthome.domain.Lamp
 import smarthome.domain.Playback
 import smarthome.domain.Relay
 import smarthome.domain.Speaker
 import smarthome.domain.Television
-import smarthome.domain.VirtualDevice
 import smarthome.server.service.LocatedDevice
 
 data class DeviceResponse(
@@ -39,7 +39,7 @@ data class SpeakerStateResponse(
     val playback: Playback,
 ) : DeviceStateResponse
 
-internal fun VirtualDevice.response(roomName: String) =
+internal fun Device.response(roomName: String) =
     when (this) {
         is Lamp -> DeviceResponse(id, name, roomId, roomName, "LIGHT", LampStateResponse(on, brightness))
         is Relay -> DeviceResponse(id, name, roomId, roomName, "RELAY", RelayStateResponse(on))

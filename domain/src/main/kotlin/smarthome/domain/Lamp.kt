@@ -6,7 +6,7 @@ data class Lamp(
     override val roomId: String,
     override val on: Boolean = false,
     val brightness: Int = 100,
-) : VirtualDevice {
+) : Device {
     init {
         require(brightness in 0..100) { "Brightness must be between 0 and 100" }
     }

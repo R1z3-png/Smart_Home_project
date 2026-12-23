@@ -40,17 +40,26 @@ flowchart TD
         Http["Контроллеры REST"] --> Services["DeviceService · ScenarioService<br/>ScenarioRunService · ScheduleService"]
         Jobs["ScenarioRunner · WeeklyScheduler"] --> Services
         Services --> Events["DeviceEvents · поток SSE"]
+        Services -->|"ручная команда или шаг сценария"| Commands["DeviceCommandService"]
+        Commands --> Registry["DeviceAdapterRegistry"]
         Config["Конфигурация Spring"]
     end
     subgraph Domain["domain"]
         Rules["Модели и правила"]
         Ports["Интерфейсы репозиториев"]
+        Adapter["DeviceAdapter"]
     end
     subgraph Infra["infrastructure"]
         Impl["Репозитории SQLite"]
+        Virtual["VirtualDeviceAdapter"]
     end
     Services --> Rules
     Services --> Ports
+    Registry -->|"выбирает по deviceId"| Adapter
+    Commands -->|"выполняет команду через"| Adapter
+    Virtual -->|"реализует"| Adapter
+    Virtual --> Rules
+    Config -->|"задаёт адаптер по умолчанию"| Registry
     Events --> Ports
     Config -->|"создаёт"| Impl
     Impl -->|"реализуют"| Ports
@@ -60,6 +69,16 @@ flowchart TD
 Контроллеры разбирают HTTP-запросы и формируют ответы. Сервисы координируют операции и применяют правила из `domain`. Spring передаёт им реализации интерфейсов при запуске. Для тестирования сервиса можно подставить хранилище в памяти.
 
 Например, при запуске сценария `ScenarioRunService` регистрирует запрос через `RunRepository`. Фоновый обработчик `ScenarioRunner` вызывает сервис для обработки очереди. При выполнении шага SQLite сохраняет состояние устройства и прогресс запуска в одной транзакции. После успешной записи подписчики получают обновление через SSE.
+
+### Управление устройствами
+
+Тип устройства и способ управления разделены. Модели `Lamp`, `Relay`, `Speaker` и `Television` реализуют `Device`. Шаг сценария хранит идентификатор устройства и команду `DeviceUpdate`. При замене адаптера идентификатор остаётся прежним.
+
+Ручная команда из `DeviceService` и шаг из `ScenarioRunService` проходят через `DeviceCommandService`. Реестр выбирает адаптер по идентификатору устройства. Сейчас в конфигурации для всех устройств задан `VirtualDeviceAdapter`. В тестах можно назначить отдельный адаптер конкретной лампе. Привязки существуют только в памяти.
+
+Виртуальный адаптер вычисляет новое состояние по текущему состоянию и команде. Репозиторий выполняет это вычисление внутри транзакции записи. Если адаптер отклоняет команду, состояние и счётчик выполненных шагов остаются прежними, событие об изменении устройства не отправляется.
+
+Этот порядок рассчитан на локальное вычисление. При добавлении BLE или Zigbee отправку команды и ожидание ответа потребуется вынести за пределы транзакции SQLite.
 
 ## Что реализовано
 

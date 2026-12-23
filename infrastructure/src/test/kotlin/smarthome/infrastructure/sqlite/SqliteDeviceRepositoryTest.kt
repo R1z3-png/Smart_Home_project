@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import smarthome.domain.DeviceUpdate
 import java.nio.file.Path
 import java.sql.DriverManager
 import java.sql.SQLException
@@ -49,7 +48,7 @@ class SqliteDeviceRepositoryTest {
     fun `unknown device leaves all states unchanged`() {
         val repo = SqliteDeviceRepository(SqliteDatabase.open(file))
         val before = repo.list()
-        assertNull(repo.updateState("missing", DeviceUpdate(on = true)))
+        assertNull(repo.updateState("missing") { error("Unexpected update") })
         assertEquals(before, repo.list())
     }
 }

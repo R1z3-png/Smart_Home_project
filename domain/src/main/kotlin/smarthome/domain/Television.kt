@@ -6,7 +6,7 @@ data class Television(
     override val roomId: String,
     override val on: Boolean = false,
     val volume: Int = 0,
-) : VirtualDevice {
+) : Device {
     init {
         require(volume in 0..100) { "Volume must be between 0 and 100" }
     }

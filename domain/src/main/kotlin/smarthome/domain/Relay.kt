@@ -5,4 +5,4 @@ data class Relay(
     override val name: String,
     override val roomId: String,
     override val on: Boolean = false,
-) : VirtualDevice
+) : Device

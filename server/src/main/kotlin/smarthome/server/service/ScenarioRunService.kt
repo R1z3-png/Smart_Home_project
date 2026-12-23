@@ -13,6 +13,7 @@ import java.util.UUID
 @Service
 class ScenarioRunService(
     private val runs: RunRepository,
+    private val commands: DeviceCommandService,
     private val changes: DeviceChanges,
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
@@ -42,7 +43,11 @@ class ScenarioRunService(
                 val actions = runs.actions(run.runId)
                 check(actions.isNotEmpty())
                 for ((index, action) in actions.withIndex()) {
-                    changes.change { runs.executeStep(run.runId, index, action, index == actions.lastIndex) }
+                    changes.change {
+                        runs.commitStep(run.runId, index, action.deviceId, index == actions.lastIndex) { device ->
+                            commands.execute(device, action.state)
+                        }
+                    }
                 }
             } catch (error: Exception) {
                 val reason =

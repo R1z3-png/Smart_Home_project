@@ -1,6 +1,6 @@
 package smarthome.domain
 
-sealed interface VirtualDevice {
+sealed interface Device {
     val id: String
     val name: String
     val roomId: String

@@ -5,7 +5,7 @@ import org.springframework.http.MediaType
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
-import smarthome.domain.VirtualDevice
+import smarthome.domain.Device
 import smarthome.domain.repository.DeviceRepository
 import smarthome.server.dto.response
 import smarthome.server.service.DeviceChanges
@@ -44,7 +44,7 @@ class DeviceEvents(
     }
 
     @Synchronized
-    override fun change(action: () -> VirtualDevice): VirtualDevice {
+    override fun change(action: () -> Device): Device {
         val device = action()
         val response = device.response(devices.roomNames().getValue(device.roomId))
         subscribers.toList().forEach { send(it, "device-updated", response) }

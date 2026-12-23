@@ -2,14 +2,16 @@ package smarthome.server.service
 
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import smarthome.domain.Device
 import smarthome.domain.RunStatus
 import smarthome.domain.ScenarioAction
 import smarthome.domain.ScenarioRun
-import smarthome.domain.VirtualDevice
 import smarthome.domain.repository.RunRepository
+import smarthome.infrastructure.adapter.virtual.VirtualDeviceAdapter
 import java.time.Instant
 
 class ScenarioRunServiceTest {
+    private val commands = DeviceCommandService(DeviceAdapterRegistry(VirtualDeviceAdapter()))
     private val runs =
         object : RunRepository {
             override fun cancel(id: String) = if (id == "running") ScenarioRun(id, "id", "request", RunStatus.RUNNING) else null
@@ -28,19 +30,20 @@ class ScenarioRunServiceTest {
 
             override fun recoverInterrupted(): Int = error("Unexpected recovery")
 
-            override fun executeStep(
+            override fun commitStep(
                 id: String,
                 index: Int,
-                action: ScenarioAction,
+                deviceId: String,
                 last: Boolean,
-            ): VirtualDevice = error("Unexpected step")
+                transform: (Device) -> Device,
+            ): Device = error("Unexpected step")
 
             override fun fail(
                 id: String,
                 reason: String,
             ): Int = error("Unexpected failure")
         }
-    private val service = ScenarioRunService(runs) { error("Unexpected change") }
+    private val service = ScenarioRunService(runs, commands) { error("Unexpected change") }
 
     @Test
     fun `running scenario cannot be cancelled`() {

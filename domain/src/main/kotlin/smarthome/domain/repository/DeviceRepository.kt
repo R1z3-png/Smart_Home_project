@@ -1,15 +1,15 @@
 package smarthome.domain.repository
 
-import smarthome.domain.DeviceUpdate
-import smarthome.domain.VirtualDevice
+import smarthome.domain.Device
 
 interface DeviceRepository {
     fun roomNames(): Map<String, String>
 
-    fun list(): List<VirtualDevice>
+    fun list(): List<Device>
 
+    /** Runs the local transform on the latest state inside a write transaction. No external I/O. */
     fun updateState(
         id: String,
-        patch: DeviceUpdate,
-    ): VirtualDevice?
+        transform: (Device) -> Device,
+    ): Device?
 }
