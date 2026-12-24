@@ -3,6 +3,7 @@ package smarthome.infrastructure.sqlite
 import java.sql.DriverManager
 import java.sql.Statement
 
+/** Включает внешние ключи и резервирует запись через BEGIN IMMEDIATE. При успехе фиксирует все изменения, при исключении откатывает их. */
 internal fun <T> writeTransaction(
     url: String,
     block: (Statement) -> T,

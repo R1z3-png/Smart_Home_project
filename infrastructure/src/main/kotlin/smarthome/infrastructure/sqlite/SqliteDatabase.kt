@@ -4,10 +4,12 @@ import org.flywaydb.core.Flyway
 import java.nio.file.Files
 import java.nio.file.Path
 
+/** Хранит JDBC-адрес файла SQLite. Репозитории открывают соединения по мере необходимости. */
 class SqliteDatabase private constructor(
     internal val url: String,
 ) {
     companion object {
+        /** Готовит каталог и применяет миграции Flyway. Существующая база без истории миграций получает начальную версию 0. */
         fun open(file: Path): SqliteDatabase {
             val path = file.toAbsolutePath()
             Files.createDirectories(path.parent)

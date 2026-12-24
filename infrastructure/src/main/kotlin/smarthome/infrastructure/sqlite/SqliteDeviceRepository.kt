@@ -11,11 +11,13 @@ import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.ResultSet
 
+/** Читает устройства и сохраняет их состояние в общей и специализированных таблицах. */
 class SqliteDeviceRepository(
     database: SqliteDatabase,
 ) : DeviceRepository {
     private val url = database.url
 
+    /** Строит справочник названий комнат по идентификаторам для ответов API и событий SSE. */
     override fun roomNames(): Map<String, String> =
         DriverManager.getConnection(url).use { db ->
             db.createStatement().use { sql ->
@@ -25,6 +27,7 @@ class SqliteDeviceRepository(
             }
         }
 
+    /** Объединяет записи устройств и их состояний, сохраняя в выборке реле без отдельной таблицы. */
     override fun list(): List<Device> =
         DriverManager.getConnection(url).use { db ->
             db.createStatement().use { sql ->
@@ -34,6 +37,7 @@ class SqliteDeviceRepository(
             }
         }
 
+    /** Открывает собственную транзакцию для ручного изменения устройства. */
     override fun updateState(
         id: String,
         transform: (Device) -> Device,
@@ -42,6 +46,7 @@ class SqliteDeviceRepository(
             updateState(transaction.connection, id, transform)
         }
 
+    /** Использует соединение вызывающего кода, чтобы шаг сценария и состояние устройства фиксировались вместе. */
     internal fun updateState(
         db: Connection,
         id: String,
@@ -89,6 +94,7 @@ private val selectDevices =
     LEFT JOIN speaker_state s ON s.device_id = d.id
     """.trimIndent()
 
+/** Читает устройство по ID через уже открытое соединение. Отсутствующему устройству соответствует null. */
 internal fun findDevice(
     db: Connection,
     id: String,
@@ -98,6 +104,7 @@ internal fun findDevice(
         sql.executeQuery().use { if (it.next()) it.toDevice() else null }
     }
 
+/** Выбирает модель domain по типу устройства и заполняет её полями из результата JOIN. */
 private fun ResultSet.toDevice(): Device {
     val id = getString("id")
     val name = getString("name")

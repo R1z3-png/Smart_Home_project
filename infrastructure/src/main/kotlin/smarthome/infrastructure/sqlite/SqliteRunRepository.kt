@@ -16,6 +16,7 @@ import java.time.Clock
 import java.time.Instant
 import java.util.UUID
 
+/** Хранит очередь запусков, копии действий и прогресс выполнения в SQLite. */
 class SqliteRunRepository(
     database: SqliteDatabase,
     private val devices: SqliteDeviceRepository,
@@ -25,6 +26,7 @@ class SqliteRunRepository(
 
     private val json = jacksonObjectMapper()
 
+    /** По requestId возвращает ранее созданный запуск или регистрирует новый. Отклоняет повтор с другими параметрами. */
     override fun register(
         scenarioId: String,
         requestId: String,
@@ -49,6 +51,7 @@ class SqliteRunRepository(
             insertRun(db, scenarioId, requestId, runAt)
         }
 
+    /** Копирует действия в той же транзакции, чтобы дальнейшее изменение сценария не повлияло на запуск. */
     internal fun insertRun(
         db: Connection,
         scenarioId: String,
@@ -83,6 +86,7 @@ class SqliteRunRepository(
         return run
     }
 
+    /** Восстанавливает команды из снимка запуска в порядке их выполнения. */
     override fun actions(runId: String): List<ScenarioAction> =
         DriverManager.getConnection(url).use { db ->
             db.prepareStatement("SELECT device_id,parameters FROM scenario_run_actions WHERE run_id=? ORDER BY position").use {
@@ -99,6 +103,7 @@ class SqliteRunRepository(
             }
         }
 
+    /** Читает статус и прогресс по идентификатору запуска. */
     override fun find(id: String): ScenarioRun? =
         DriverManager.getConnection(url).use { db ->
             db.prepareStatement("SELECT * FROM scenario_runs WHERE id=?").use {
@@ -107,6 +112,7 @@ class SqliteRunRepository(
             }
         }
 
+    /** Отменяет только ожидающий отложенный запуск и возвращает его фактический статус. */
     override fun cancel(id: String): ScenarioRun? =
         writeTransaction(url) { sql ->
             sql.connection
@@ -125,6 +131,7 @@ class SqliteRunRepository(
             }
         }
 
+    /** При старте отмечает пропущенные отложенные запуски и завершает прерванные с ошибкой. */
     override fun recoverInterrupted() =
         writeTransaction(url) { sql ->
             sql.connection.prepareStatement("UPDATE scenario_runs SET status='MISSED' WHERE status='PENDING' AND run_at_ms<=?").use {
@@ -134,6 +141,7 @@ class SqliteRunRepository(
             sql.executeUpdate("UPDATE scenario_runs SET status='FAILED', error='Server restarted during execution' WHERE status='RUNNING'")
         }
 
+    /** Одним запросом выбирает готовый запуск и переводит его в RUNNING, исключая повторный захват. */
     override fun claimNext(): ScenarioRun? =
         writeTransaction(url) { sql ->
             sql.connection
@@ -149,6 +157,7 @@ class SqliteRunRepository(
                 }
         }
 
+    /** Записывает состояние устройства и прогресс вместе. Несовпадение номера шага откатывает обе записи. */
     override fun commitStep(
         id: String,
         index: Int,
@@ -174,6 +183,7 @@ class SqliteRunRepository(
         updated
     }
 
+    /** Сохраняет причину ошибки и номер первого незавершённого шага. */
     override fun fail(
         id: String,
         reason: String,
@@ -191,6 +201,7 @@ class SqliteRunRepository(
             }
     }
 
+    /** Преобразует строку истории в модель запуска с необязательным временем старта. */
     private fun ResultSet.runRecord() =
         ScenarioRun(
             getString("id"),

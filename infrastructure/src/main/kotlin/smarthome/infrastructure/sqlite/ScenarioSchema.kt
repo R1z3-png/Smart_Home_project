@@ -3,6 +3,7 @@ package smarthome.infrastructure.sqlite
 import smarthome.domain.predefinedScenarios
 import java.sql.Statement
 
+/** Создаёт таблицы сценариев и действий, затем добавляет отсутствующие предустановленные сценарии из domain. */
 internal fun initializeScenarioSchema(sql: Statement) {
     sql.execute(
         """

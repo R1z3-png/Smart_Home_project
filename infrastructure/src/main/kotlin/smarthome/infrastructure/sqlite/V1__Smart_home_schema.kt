@@ -4,9 +4,10 @@ import org.flywaydb.core.api.migration.BaseJavaMigration
 import org.flywaydb.core.api.migration.Context
 import java.sql.Statement
 
-// Flyway derives the migration version and description from the class name.
+/** Первая миграция. Flyway определяет версию и описание по имени класса. */
 @Suppress("ktlint:standard:class-naming")
 internal class V1__Smart_home_schema : BaseJavaMigration() {
+    /** Создаёт таблицы в порядке зависимостей, распознаёт старый формат запусков и проверяет внешние ключи. */
     override fun migrate(context: Context) {
         context.connection.createStatement().use { sql ->
             initializeDeviceSchema(sql)
@@ -24,7 +25,7 @@ internal class V1__Smart_home_schema : BaseJavaMigration() {
         }
     }
 
-    // SQLite requires a table rebuild to extend the CHECK constraint on status.
+    /** Пересоздаёт таблицы для расширения ограничения CHECK, сохраняя историю запусков и копии действий. */
     private fun upgradeRuns(sql: Statement) {
         sql.execute("ALTER TABLE scenario_run_actions RENAME TO old_run_actions")
         sql.execute("ALTER TABLE scenario_runs RENAME TO old_runs")

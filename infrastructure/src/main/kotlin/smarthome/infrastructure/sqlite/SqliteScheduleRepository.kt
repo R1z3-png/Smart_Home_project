@@ -15,6 +15,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import java.util.UUID
 
+/** Хранит недельные правила и связывает их с очередью запусков. */
 class SqliteScheduleRepository(
     database: SqliteDatabase,
     private val runs: SqliteRunRepository,
@@ -22,6 +23,7 @@ class SqliteScheduleRepository(
 ) : ScheduleRepository {
     private val url = database.url
 
+    /** Вычисляет ближайшее срабатывание и добавляет правило только для существующего сценария. */
     override fun create(
         scenarioId: String,
         time: LocalTime,
@@ -47,6 +49,7 @@ class SqliteScheduleRepository(
             find(sql.connection, id)
         }
 
+    /** Читает все правила, включая отключённые. */
     override fun list(): List<Schedule> =
         DriverManager.getConnection(url).use { db ->
             db.createStatement().use { sql ->
@@ -56,8 +59,10 @@ class SqliteScheduleRepository(
             }
         }
 
+    /** Ищет расписание по его идентификатору. */
     override fun find(id: String): Schedule? = DriverManager.getConnection(url).use { find(it, id) }
 
+    /** Повторно использует соединение транзакции, чтобы видеть только что внесённые изменения. */
     private fun find(
         db: Connection,
         id: String,
@@ -67,6 +72,7 @@ class SqliteScheduleRepository(
             it.executeQuery().use { rows -> if (rows.next()) rows.schedule() else null }
         }
 
+    /** При включении вычисляет ближайшее время запуска, при отключении очищает его. */
     override fun setEnabled(
         id: String,
         enabled: Boolean,
@@ -83,6 +89,7 @@ class SqliteScheduleRepository(
             rule.copy(enabled = enabled, nextRunAt = next)
         }
 
+    /** Удаляет правило без удаления сценария. */
     override fun delete(id: String): Boolean =
         writeTransaction(url) { sql ->
             sql.connection.prepareStatement("DELETE FROM schedules WHERE id=?").use {
@@ -91,6 +98,7 @@ class SqliteScheduleRepository(
             }
         }
 
+    /** Атомарно регистрирует запуск и сдвигает время правила. При старте пропускает прошедшие срабатывания. */
     override fun advanceDue(skipMissed: Boolean) =
         writeTransaction(url) { sql ->
             val now = clock.instant()
@@ -117,6 +125,7 @@ class SqliteScheduleRepository(
             }
         }
 
+    /** Восстанавливает дни недели и время из строки SQLite. Отсутствие следующей даты означает отключённое правило. */
     private fun ResultSet.schedule(): Schedule {
         val next = getLong("next_at_ms").let { if (wasNull()) null else Instant.ofEpochMilli(it) }
         return Schedule(
@@ -131,6 +140,7 @@ class SqliteScheduleRepository(
         )
     }
 
+    /** Преобразует конфликт уникальности активного правила в ошибку DuplicateSchedule, сохраняя остальные ошибки SQL. */
     private fun enforceUnique(update: () -> Int): Int =
         try {
             update()

@@ -55,8 +55,17 @@ flowchart TD
         Adapter["DeviceAdapter"]
     end
     subgraph Infra["infrastructure"]
-        Impl["Репозитории SQLite"]
-        Virtual["VirtualDeviceAdapter"]
+        subgraph Storage["sqlite · хранение данных"]
+            Init["Подготовка базы · SqliteDatabase<br/>Flyway и миграция V1"]
+            Schema["Структура таблиц<br/>DeviceSchema · ScenarioSchema<br/>RunSchema · ScheduleSchema"]
+            Impl["Репозитории SQLite<br/>Устройства · сценарии<br/>Запуски · расписания"]
+            Tx["Транзакции записи<br/>SqliteTransaction"]
+            Init -->|"применяет миграцию"| Schema
+            Impl -->|"запись"| Tx
+        end
+        subgraph Adapters["adapter · управление устройствами"]
+            Virtual["VirtualDeviceAdapter<br/>Вычисление нового состояния"]
+        end
     end
     Services --> Rules
     Services --> Ports
@@ -68,7 +77,10 @@ flowchart TD
     Events --> Ports
     Config -->|"создаёт"| Impl
     Impl -->|"реализуют"| Ports
-    Impl -->|"транзакции"| DB[(SQLite)]
+    Config -->|"открывает базу"| Init
+    Schema -->|"создание таблиц и начальных данных"| DB[(SQLite)]
+    Impl -->|"чтение"| DB
+    Tx -->|"фиксация или откат"| DB
 ```
 
 Начните с одного из двух входов в сервисный слой. Стрелки показывают, кто кого вызывает и куда уходит результат. Блок `config` относится к запуску сервера.
@@ -77,6 +89,12 @@ flowchart TD
 2. **Команда по расписанию.** `WeeklyScheduler` вызывает `ScheduleService`, который инициирует постановку запуска в очередь. `ScenarioRunner` вызывает `ScenarioRunService` для обработки очереди. На шаге включения лампы сервис использует тот же `DeviceCommandService`, что и при ручном управлении.
 
 Например, при запуске сценария `ScenarioRunService` регистрирует запрос через `RunRepository`. Фоновый обработчик `ScenarioRunner` вызывает сервис для обработки очереди. При выполнении шага SQLite сохраняет состояние устройства и прогресс запуска в одной транзакции. После успешной записи подписчики получают обновление через SSE.
+
+### Как читать блок infrastructure
+
+При запуске `SqliteDatabase.open` передаёт Flyway адрес файла базы. Если первая миграция ещё не применена, [V1__Smart_home_schema.kt](../infrastructure/src/main/kotlin/smarthome/infrastructure/sqlite/V1__Smart_home_schema.kt) вызывает функции из четырёх файлов `*Schema.kt`. Таблицы и связи показаны на [ER-диаграмме](er-diagram.md).
+
+При работе сервера четыре репозитория читают строки SQLite и собирают из них модели `domain`. Например, `SqliteDeviceRepository` объединяет общие данные устройства с состоянием лампы, телевизора или колонки. При записи `SqliteTransaction` позволяет нескольким операциям использовать одно соединение. Так `SqliteScheduleRepository` создаёт запуск через `SqliteRunRepository` и обновляет время следующего срабатывания в одной транзакции.
 
 ### Управление устройствами
 

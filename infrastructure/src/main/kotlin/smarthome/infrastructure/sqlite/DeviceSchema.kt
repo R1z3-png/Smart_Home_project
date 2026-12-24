@@ -2,6 +2,7 @@ package smarthome.infrastructure.sqlite
 
 import java.sql.Statement
 
+/** Создаёт комнаты, устройства и таблицы состояний. Добавляет начальные записи и триггеры управления воспроизведением. */
 internal fun initializeDeviceSchema(sql: Statement) {
     sql.execute("CREATE TABLE IF NOT EXISTS rooms (id TEXT PRIMARY KEY NOT NULL, name TEXT NOT NULL)")
     sql.execute("INSERT INTO rooms VALUES ('room-1', 'Гостиная') ON CONFLICT(id) DO NOTHING")
@@ -62,6 +63,7 @@ internal fun initializeDeviceSchema(sql: Statement) {
     )
 }
 
+/** Составной внешний ключ разрешает хранить состояние только для устройства подходящего типа. */
 private fun createStateTable(
     sql: Statement,
     table: String,

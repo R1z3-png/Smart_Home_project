@@ -15,13 +15,16 @@ import java.sql.Connection
 import java.sql.DriverManager
 import java.time.Instant
 
+/** Хранит определения сценариев отдельно от истории их запусков. */
 class SqliteScenarioRepository(
     database: SqliteDatabase,
 ) : ScenarioRepository {
     private val url = database.url
 
+    /** Сохраняет сценарий и все действия в одной транзакции. */
     override fun insert(scenario: Scenario) = writeTransaction(url) { sql -> insertScenario(sql.connection, scenario) }
 
+    /** Внутри транзакции отличает отсутствующий сценарий от защищённого предустановленного. */
     private fun isEditable(
         db: Connection,
         id: String,
@@ -35,6 +38,7 @@ class SqliteScenarioRepository(
             }
         }
 
+    /** Заменяет название и набор действий. Ошибка в любом шаге сохраняет прежнюю версию целиком. */
     override fun replace(scenario: Scenario): Boolean =
         writeTransaction(url) { sql ->
             val id = scenario.id
@@ -54,6 +58,7 @@ class SqliteScenarioRepository(
             true
         }
 
+    /** Удаляет пользовательский сценарий. Связанные действия и расписания удаляются каскадно. */
     override fun delete(id: String): Boolean =
         writeTransaction(url) { sql ->
             val db = sql.connection
@@ -64,6 +69,7 @@ class SqliteScenarioRepository(
             }
         }
 
+    /** Читает краткие описания без загрузки действий. */
     override fun list(): List<ScenarioSummary> =
         DriverManager.getConnection(url).use { db ->
             db.createStatement().use { sql ->
@@ -77,6 +83,7 @@ class SqliteScenarioRepository(
             }
         }
 
+    /** Собирает сценарий из связанных строк и восстанавливает команды из JSON по порядку. */
     override fun find(id: String): Scenario? =
         DriverManager.getConnection(url).use { db ->
             db
@@ -107,6 +114,7 @@ class SqliteScenarioRepository(
 
 private val json = jacksonObjectMapper().setSerializationInclusion(JsonInclude.Include.NON_NULL)
 
+/** Общий путь записи для предустановленных сценариев при миграции и новых сценариев пользователя. */
 internal fun insertScenario(
     db: Connection,
     scenario: Scenario,
@@ -123,6 +131,7 @@ internal fun insertScenario(
     insertActions(db, scenario)
 }
 
+/** Проверяет совместимость команды с устройством и сохраняет её параметры в JSON вместе с позицией шага. */
 private fun insertActions(
     db: Connection,
     scenario: Scenario,

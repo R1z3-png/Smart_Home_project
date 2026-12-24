@@ -2,6 +2,7 @@ package smarthome.infrastructure.sqlite
 
 import java.sql.Statement
 
+/** Создаёт очередь запусков и снимки их действий. История сохраняется даже после удаления исходного сценария. */
 internal fun initializeRunSchema(sql: Statement) {
     sql.execute(
         """

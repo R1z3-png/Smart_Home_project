@@ -2,6 +2,7 @@ package smarthome.infrastructure.sqlite
 
 import java.sql.Statement
 
+/** Создаёт недельные расписания. Уникальность сочетания сценария, времени и дней проверяется только для активных правил. */
 internal fun initializeScheduleSchema(sql: Statement) {
     sql.execute(
         """
