@@ -15,18 +15,22 @@ import smarthome.server.parseDeviceUpdate
 import smarthome.server.readJson
 import smarthome.server.service.DeviceService
 
+/** Принимает HTTP-запросы управления устройствами и открывает поток событий. */
 @RestController
 @RequestMapping("/devices", produces = [MediaType.APPLICATION_JSON_VALUE])
 class DeviceController(
     private val devices: DeviceService,
     private val events: DeviceEvents,
 ) {
+    /** Возвращает список устройств вместе с названиями комнат. */
     @GetMapping
     fun list(): List<DeviceResponse> = devices.list().map { it.response() }
 
+    /** Открывает SSE-подписку с учётом лимита для IP клиента. */
     @GetMapping("/events", produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
     fun events(request: HttpServletRequest): SseEmitter = events.subscribe(request.remoteAddr)
 
+    /** Разбирает частичное обновление состояния и возвращает сохранённое устройство. */
     @PatchMapping("/{id}/state", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun updateState(
         @PathVariable("id") id: String,

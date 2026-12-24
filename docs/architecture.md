@@ -37,12 +37,17 @@ flowchart LR
 ```mermaid
 flowchart TD
     subgraph Server["server"]
-        Http["Контроллеры REST"] --> Services["DeviceService · ScenarioService<br/>ScenarioRunService · ScheduleService"]
-        Jobs["ScenarioRunner · WeeklyScheduler"] --> Services
-        Services --> Events["DeviceEvents · поток SSE"]
-        Services -->|"ручная команда или шаг сценария"| Commands["DeviceCommandService"]
-        Commands --> Registry["DeviceAdapterRegistry"]
-        Config["Конфигурация Spring"]
+        Request["HTTPS-запрос"] --> Filter["HTTP-фильтр · ApiAccess<br/>Лимит запросов и проверка токена"]
+        Filter -->|"доступ разрешён"| Http["REST-контроллеры · controller<br/>Разбор запроса и выбор операции"]
+        Filter -->|"отказ"| Denied["401 · неверный токен<br/>429 · превышен лимит"]
+        Http -->|"вызов операции"| Services["Сервисный слой · service<br/>DeviceService · ScenarioService<br/>ScenarioRunService · ScheduleService"]
+        Http -->|"результат операции"| Response["Ответ клиенту · dto<br/>Данные в формате JSON или пустой ответ"]
+        Http -->|"ошибка обработки"| Errors["ApiErrors<br/>HTTP-статус и описание ошибки"]
+        Jobs["Планировщики и фоновые обработчики · scheduler<br/>WeeklyScheduler · проверка расписаний<br/>ScenarioRunner · обработка очереди"] -->|"без HTTP-запроса"| Services
+        Services -->|"после записи состояния"| Events["DeviceEvents · поток SSE<br/>Обновления для подписчиков"]
+        Services -->|"ручная команда или шаг сценария"| Commands["DeviceCommandService<br/>Выполнение команды устройства"]
+        Commands --> Registry["DeviceAdapterRegistry<br/>Выбор адаптера по deviceId"]
+        Config["Конфигурация Spring · config<br/>Сборка компонентов при старте"]
     end
     subgraph Domain["domain"]
         Rules["Модели и правила"]
@@ -66,7 +71,10 @@ flowchart TD
     Impl -->|"транзакции"| DB[(SQLite)]
 ```
 
-Контроллеры разбирают HTTP-запросы и формируют ответы. Сервисы координируют операции и применяют правила из `domain`. Spring передаёт им реализации интерфейсов при запуске. Для тестирования сервиса можно подставить хранилище в памяти.
+Начните с одного из двух входов в сервисный слой. Стрелки показывают, кто кого вызывает и куда уходит результат. Блок `config` относится к запуску сервера.
+
+1. **Команда пользователя.** Например, при включении лампы `ApiAccess` проверяет частоту запросов и токен. `DeviceController` разбирает JSON через функции из `RequestBody.kt` и вызывает `DeviceService`. Контроллер преобразует результат в DTO (Data Transfer Object) — объект с полями ответа API. Spring отправляет его клиенту в виде JSON.
+2. **Команда по расписанию.** `WeeklyScheduler` вызывает `ScheduleService`, который инициирует постановку запуска в очередь. `ScenarioRunner` вызывает `ScenarioRunService` для обработки очереди. На шаге включения лампы сервис использует тот же `DeviceCommandService`, что и при ручном управлении.
 
 Например, при запуске сценария `ScenarioRunService` регистрирует запрос через `RunRepository`. Фоновый обработчик `ScenarioRunner` вызывает сервис для обработки очереди. При выполнении шага SQLite сохраняет состояние устройства и прогресс запуска в одной транзакции. После успешной записи подписчики получают обновление через SSE.
 

@@ -6,10 +6,12 @@ import smarthome.domain.DeviceUpdate
 import smarthome.domain.InvalidDeviceState
 import smarthome.domain.adapter.DeviceCommandResult
 
+/** Общий путь выполнения ручной команды и шага сценария. */
 @Service
 class DeviceCommandService(
     private val adapters: DeviceAdapterRegistry,
 ) {
+    /** Проверяет, что адаптер изменил только состояние и сохранил идентификатор, тип, имя и комнату устройства. */
     fun execute(
         device: Device,
         command: DeviceUpdate,

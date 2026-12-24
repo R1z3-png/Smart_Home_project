@@ -20,19 +20,23 @@ import java.net.URI
 import java.time.DayOfWeek
 import java.time.LocalTime
 
+/** Обрабатывает REST-запросы к недельным расписаниям. */
 @RestController
 @RequestMapping("/schedules", produces = [MediaType.APPLICATION_JSON_VALUE])
 class ScheduleController(
     private val schedules: ScheduleService,
 ) {
+    /** Возвращает все правила запуска сценариев. */
     @GetMapping
     fun list() = schedules.list().map { it.response() }
 
+    /** Возвращает расписание по его идентификатору. */
     @GetMapping("/{id}")
     fun read(
         @PathVariable id: String,
     ) = schedules.find(id).response()
 
+    /** Разбирает местное время, часовой пояс и дни недели из запроса. */
     @PostMapping(consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun create(request: HttpServletRequest): ResponseEntity<ScheduleResponse> {
         val body = readJson(request)
@@ -57,6 +61,7 @@ class ScheduleController(
         return ResponseEntity.created(URI.create("/schedules/${rule.id}")).body(rule.response())
     }
 
+    /** Принимает только флаг enabled для включения или отключения правила. */
     @PatchMapping("/{id}", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun toggle(
         @PathVariable id: String,
@@ -69,6 +74,7 @@ class ScheduleController(
         return schedules.setEnabled(id, body["enabled"].booleanValue()).response()
     }
 
+    /** Удаляет расписание и возвращает HTTP 204. */
     @DeleteMapping("/{id}")
     fun delete(
         @PathVariable id: String,

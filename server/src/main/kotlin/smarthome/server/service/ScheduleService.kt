@@ -7,14 +7,18 @@ import smarthome.domain.repository.ScheduleRepository
 import java.time.DayOfWeek
 import java.time.LocalTime
 
+/** Управляет недельными правилами и их срабатыванием в фоне. */
 @Service
 class ScheduleService(
     private val schedules: ScheduleRepository,
 ) {
+    /** Получает все расписания, включая отключённые. */
     fun list() = schedules.list()
 
+    /** Ищет отдельное правило по ID. */
     fun find(id: String) = schedules.find(id) ?: throw UnknownSchedule()
 
+    /** Проверяет точность времени и уникальность дней недели перед записью правила. */
     fun create(
         scenarioId: String,
         time: LocalTime,
@@ -28,16 +32,20 @@ class ScheduleService(
         return schedules.create(scenarioId, time, unique) ?: throw UnknownScenario()
     }
 
+    /** Меняет активность правила с пересчётом следующего запуска. */
     fun setEnabled(
         id: String,
         enabled: Boolean,
     ) = schedules.setEnabled(id, enabled) ?: throw UnknownSchedule()
 
+    /** Удаляет правило, сохраняя сам сценарий. */
     fun delete(id: String) {
         if (!schedules.delete(id)) throw UnknownSchedule()
     }
 
+    /** При старте переносит пропущенные срабатывания на ближайшие будущие даты. */
     fun skipMissed() = schedules.advanceDue(skipMissed = true)
 
+    /** Инициирует постановку наступивших запусков в очередь и обновление расписаний. */
     fun enqueueDue() = schedules.advanceDue()
 }

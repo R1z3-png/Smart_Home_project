@@ -22,11 +22,13 @@ class InvalidState : RuntimeException()
 
 class EventConnectionsExceeded : RuntimeException()
 
+/** Задаёт единый формат ошибки для HTTP-фильтра и контроллеров. */
 data class ApiError(
     val code: String,
     val message: String,
 )
 
+/** Преобразует исключения в HTTP-ответы, чтобы контроллеры не дублировали обработку ошибок. */
 @RestControllerAdvice
 class ApiErrors {
     @ExceptionHandler(EventConnectionsExceeded::class)

@@ -9,6 +9,7 @@ import org.springframework.web.filter.OncePerRequestFilter
 import java.security.MessageDigest
 import java.time.Duration
 
+/** HTTP-фильтр проверяет доступ до вызова любого REST-контроллера. */
 @Component
 class ApiAccess(
     properties: HomeProperties,
@@ -20,6 +21,7 @@ class ApiAccess(
     private val minute = Duration.ofMinutes(1).toNanos()
     private var lastCleanup = System.nanoTime()
 
+    /** Считает запросы за последнюю минуту по IP отдельно для открытия SSE и обычных запросов. */
     @Synchronized
     private fun allow(
         ip: String,
@@ -38,6 +40,7 @@ class ApiAccess(
         return true
     }
 
+    /** Возвращает 429 или 401 при отказе и передаёт дальше только разрешённые запросы. */
     override fun doFilterInternal(
         req: HttpServletRequest,
         res: HttpServletResponse,

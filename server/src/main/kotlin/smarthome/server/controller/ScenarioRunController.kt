@@ -17,10 +17,12 @@ import java.net.URI
 import java.time.OffsetDateTime
 import java.util.UUID
 
+/** Управляет отдельными запусками сценариев через REST API. */
 @RestController
 class ScenarioRunController(
     private val runs: ScenarioRunService,
 ) {
+    /** Проверяет requestId и время запуска. Ответ 202 подтверждает регистрацию запроса. */
     @PostMapping("/scenarios/{id}/runs", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun start(
         @PathVariable("id") id: String,
@@ -48,11 +50,13 @@ class ScenarioRunController(
         return ResponseEntity.accepted().location(URI.create("/scenario-runs/${run.runId}")).body(run.response())
     }
 
+    /** Передаёт сервису запрос на отмену отложенного запуска. */
     @DeleteMapping("/scenario-runs/{id}")
     fun cancel(
         @PathVariable("id") id: String,
     ): ScenarioRunResponse = runs.cancel(id).response()
 
+    /** Возвращает текущее состояние запуска и число выполненных шагов. */
     @GetMapping("/scenario-runs/{id}")
     fun status(
         @PathVariable("id") id: String,

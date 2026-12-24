@@ -8,6 +8,7 @@ import smarthome.domain.Speaker
 import smarthome.domain.Television
 import smarthome.server.service.LocatedDevice
 
+/** DTO описывает поля ответа API. Конкретный тип устройства определяет состав вложенного состояния. */
 data class DeviceResponse(
     val id: String,
     val name: String,

@@ -20,14 +20,17 @@ import smarthome.server.readJson
 import smarthome.server.service.ScenarioService
 import java.net.URI
 
+/** Управляет описаниями сценариев. Запуски обслуживает ScenarioRunController. */
 @RestController
 @RequestMapping("/scenarios", produces = [MediaType.APPLICATION_JSON_VALUE])
 class ScenarioController(
     private val scenarios: ScenarioService,
 ) {
+    /** Возвращает краткие описания без списка действий. */
     @GetMapping
     fun list(): List<ScenarioSummaryResponse> = scenarios.list().map { it.response() }
 
+    /** Возвращает созданный сценарий и адрес нового ресурса в заголовке Location. */
     @PostMapping(consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun create(request: HttpServletRequest): ResponseEntity<ScenarioResponse> {
         val (name, actions) = parseDefinition(request)
@@ -35,6 +38,7 @@ class ScenarioController(
         return ResponseEntity.created(URI.create("/scenarios/${scenario.id}")).body(scenario.response())
     }
 
+    /** Заменяет название и весь список действий пользовательского сценария. */
     @PutMapping("/{id}", consumes = [MediaType.APPLICATION_JSON_VALUE])
     fun replace(
         @PathVariable("id") id: String,
@@ -44,6 +48,7 @@ class ScenarioController(
         return scenarios.replace(id, name, actions).response()
     }
 
+    /** После удаления возвращает HTTP 204 без тела ответа. */
     @DeleteMapping("/{id}")
     fun delete(
         @PathVariable("id") id: String,
@@ -52,6 +57,7 @@ class ScenarioController(
         return ResponseEntity.noContent().build()
     }
 
+    /** Проверяет структуру JSON и сохраняет порядок действий, заданный клиентом. */
     private fun parseDefinition(request: HttpServletRequest): Pair<String, List<ScenarioAction>> {
         val json = readJson(request)
         if (!json.isObject || json.fieldNames().asSequence().toSet() != setOf("name", "actions")) {
@@ -76,6 +82,7 @@ class ScenarioController(
         return name to actions
     }
 
+    /** Возвращает полный сценарий с действиями. */
     @GetMapping("/{id}")
     fun read(
         @PathVariable("id") id: String,

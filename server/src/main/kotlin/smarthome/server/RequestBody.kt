@@ -14,6 +14,7 @@ private val reader =
         .enable(JsonParser.Feature.STRICT_DUPLICATE_DETECTION)
         .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
 
+/** Ограничивает размер тела запроса и отклоняет некорректный JSON, включая повторяющиеся ключи. */
 internal fun readJson(request: HttpServletRequest): JsonNode {
     val maxBytes = 1024 * 1024
     val body = request.inputStream.readNBytes(maxBytes + 1)
@@ -28,6 +29,7 @@ internal fun readJson(request: HttpServletRequest): JsonNode {
     return node
 }
 
+/** Разбирает общую для ручного управления и шагов сценария команду изменения состояния. */
 internal fun parseDeviceUpdate(json: JsonNode): DeviceUpdate {
     if (!json.isObject ||
         json.isEmpty ||

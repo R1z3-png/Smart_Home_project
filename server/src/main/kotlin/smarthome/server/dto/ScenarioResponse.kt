@@ -10,6 +10,7 @@ import smarthome.domain.ScenarioSummary
 import smarthome.domain.ScenarioType
 import java.time.Instant
 
+/** DTO для списка сценариев. Ниже описаны полный сценарий, действия и состояние отдельного запуска. */
 data class ScenarioSummaryResponse(
     val id: String,
     val name: String,

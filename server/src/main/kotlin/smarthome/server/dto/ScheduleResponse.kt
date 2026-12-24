@@ -5,6 +5,7 @@ import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime
 
+/** DTO задаёт формат расписания для клиента независимо от представления времени и дней недели в SQLite. */
 data class ScheduleResponse(
     val id: String,
     val scenarioId: String,

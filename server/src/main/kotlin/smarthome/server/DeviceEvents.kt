@@ -13,6 +13,7 @@ import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 
+/** Ведёт SSE-подписки, чтобы клиент получал изменения устройств без периодических запросов. */
 @Component
 class DeviceEvents(
     private val devices: DeviceRepository,
@@ -27,6 +28,7 @@ class DeviceEvents(
 
     private val subscribers = mutableSetOf<Subscriber>()
 
+    /** Проверяет лимиты соединений и отправляет новому подписчику начальный снимок устройств. */
     @Synchronized
     fun subscribe(ip: String): SseEmitter {
         if (subscribers.size >= properties.eventConnections || subscribers.count { it.ip == ip } >= properties.eventConnectionsPerIp) {
@@ -43,6 +45,7 @@ class DeviceEvents(
         return subscriber.emitter
     }
 
+    /** Синхронизирует запись со снимком при подписке и рассылает событие только после успешной записи. */
     @Synchronized
     override fun change(action: () -> Device): Device {
         val device = action()
@@ -51,12 +54,14 @@ class DeviceEvents(
         return device
     }
 
+    /** Поддерживает открытые соединения, пока состояние устройств не меняется. */
     @Scheduled(fixedDelay = 15000)
     @Synchronized
     fun heartbeat() {
         subscribers.toList().forEach { send(it, "heartbeat", "keep-alive") }
     }
 
+    /** При остановке сервера завершает подписки и освобождает их ресурсы. */
     @PreDestroy
     @Synchronized
     fun close() {
@@ -66,6 +71,7 @@ class DeviceEvents(
         }
     }
 
+    /** Ставит событие в очередь конкретного клиента, чтобы медленный получатель не задерживал остальных. */
     private fun send(
         subscriber: Subscriber,
         name: String,
@@ -86,6 +92,7 @@ class DeviceEvents(
         }
     }
 
+    /** Отключает подписчика и останавливает обработку его очереди. */
     @Synchronized
     private fun remove(subscriber: Subscriber) {
         if (subscribers.remove(subscriber)) subscriber.executor.shutdownNow()

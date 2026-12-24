@@ -7,14 +7,18 @@ import smarthome.domain.ScenarioType
 import smarthome.domain.repository.ScenarioRepository
 import java.util.UUID
 
+/** Управляет определениями сценариев независимо от HTTP и реализации хранилища. */
 @Service
 class ScenarioService(
     private val scenarios: ScenarioRepository,
 ) {
+    /** Получает краткие описания сценариев. */
     fun list() = scenarios.list()
 
+    /** Загружает сценарий с его действиями или сообщает об отсутствии. */
     fun find(id: String) = scenarios.find(id) ?: throw UnknownScenario()
 
+    /** Назначает новому пользовательскому сценарию уникальный ID. */
     fun create(
         name: String,
         actions: List<ScenarioAction>,
@@ -24,6 +28,7 @@ class ScenarioService(
         return scenario
     }
 
+    /** Сохраняет исходный ID при замене названия и шагов сценария. */
     fun replace(
         id: String,
         name: String,
@@ -34,6 +39,7 @@ class ScenarioService(
         return scenario
     }
 
+    /** Сообщает об отсутствии сценария, если хранилище не удалило запись. */
     fun delete(id: String) {
         if (!scenarios.delete(id)) throw UnknownScenario()
     }

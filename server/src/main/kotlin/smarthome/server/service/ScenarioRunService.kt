@@ -10,6 +10,7 @@ import smarthome.domain.repository.RunRepository
 import java.time.Instant
 import java.util.UUID
 
+/** Управляет очередью запусков и последовательным выполнением шагов. */
 @Service
 class ScenarioRunService(
     private val runs: RunRepository,
@@ -18,24 +19,29 @@ class ScenarioRunService(
 ) {
     private val log = LoggerFactory.getLogger(javaClass)
 
+    /** Регистрирует запуск по requestId, чтобы повтор запроса не создал вторую задачу. */
     fun register(
         id: String,
         requestId: UUID,
         runAt: Instant?,
     ) = runs.register(id, requestId.toString(), runAt) ?: throw UnknownScenario()
 
+    /** Ищет конкретный запуск по его ID. */
     fun find(id: String) = runs.find(id) ?: throw UnknownRun()
 
+    /** Проверяет результат отмены и различает отсутствующий запуск и недопустимую отмену. */
     fun cancel(id: String): ScenarioRun {
         val run = runs.cancel(id) ?: throw UnknownRun()
         if (run.status != RunStatus.CANCELLED) throw RunNotCancellable()
         return run
     }
 
+    /** После перезапуска отмечает прерванные и пропущенные запуски. */
     fun recoverInterrupted() {
         runs.recoverInterrupted()
     }
 
+    /** Берёт запуски из очереди и выполняет сохранённые шаги по порядку до завершения или ошибки. */
     fun drainQueue() {
         while (!Thread.currentThread().isInterrupted) {
             val run = runs.claimNext() ?: return
