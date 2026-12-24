@@ -1,113 +1,95 @@
 # Архитектура проекта
 
-Схема показывает состав проекта и направления зависимостей между его модулями. Сплошные стрелки обозначают существующие зависимости и взаимодействия; пунктирные — предполагаемые, ещё не реализованные связи. Направление стрелки между модулями означает «использует».
+Чтобы проследить одну команду от запроса до обновления лампы, перейдите к [выполнению сценария](#выполнение-сценария). Для знакомства с кодом выберите модуль.
 
-```mermaid
-flowchart LR
-    User["Пользователь"]
+1. [Общая архитектура](#общая-архитектура)
+2. [Зависимости модулей](#зависимости-модулей)
+3. [Server](#server) — запросы и фоновые задачи
+4. [Domain](#domain) — модели и правила
+5. [Infrastructure](#infrastructure) — хранение и адаптеры
+6. [Выполнение сценария](#выполнение-сценария)
 
-    subgraph Android["Android-приложение"]
-        App["android-app/app<br/>Compose, точка входа"]
-        Data["android-app/data<br/>модуль данных"]
-        App -->|"зависимость Gradle"| Data
-    end
+## Общая архитектура
 
-    subgraph Backend["Kotlin-бэкенд"]
-        Server["server<br/>REST API и координация"]
-        Domain["domain<br/>модели и правила"]
-        Infra["infrastructure<br/>доступ к данным и интеграции"]
-        Server -->|"зависимость Gradle"| Domain
-        Server -->|"зависимость Gradle"| Infra
-        Infra -->|"зависимость Gradle"| Domain
-    end
-
-    DB[("SQLite<br/>база бэкенда")]
-    ML["Python ML-сервис<br/>планируется"]
-    Providers["Внешние сервисы<br/>планируются"]
-
-    User -->|"открывает приложение"| App
-    Infra -->|"миграции Flyway, чтение и запись"| DB
-    Data -.->|"планируется: HTTPS / JSON"| Server
-    Infra -.->|"планируется: HTTP / JSON"| ML
-    Infra -.->|"планируются интеграции"| Providers
-```
-
-## Как выполняются команды
+Сплошные линии показывают работающие связи. Пунктиром отмечены запланированные интеграции.
 
 ```mermaid
 flowchart TD
-    subgraph Server["server"]
-        Request["HTTPS-запрос"] --> Filter["HTTP-фильтр · ApiAccess<br/>Лимит запросов и проверка токена"]
-        Filter -->|"доступ разрешён"| Http["REST-контроллеры · controller<br/>Разбор запроса и выбор операции"]
-        Filter -->|"отказ"| Denied["401 · неверный токен<br/>429 · превышен лимит"]
-        Http -->|"вызов операции"| Services["Сервисный слой · service<br/>DeviceService · ScenarioService<br/>ScenarioRunService · ScheduleService"]
-        Http -->|"результат операции"| Response["Ответ клиенту · dto<br/>Данные в формате JSON или пустой ответ"]
-        Http -->|"ошибка обработки"| Errors["ApiErrors<br/>HTTP-статус и описание ошибки"]
-        Jobs["Планировщики и фоновые обработчики · scheduler<br/>WeeklyScheduler · проверка расписаний<br/>ScenarioRunner · обработка очереди"] -->|"без HTTP-запроса"| Services
-        Services -->|"после записи состояния"| Events["DeviceEvents · поток SSE<br/>Обновления для подписчиков"]
-        Services -->|"ручная команда или шаг сценария"| Commands["DeviceCommandService<br/>Выполнение команды устройства"]
-        Commands --> Registry["DeviceAdapterRegistry<br/>Выбор адаптера по deviceId"]
-        Config["Конфигурация Spring · config<br/>Сборка компонентов при старте"]
-    end
-    subgraph Domain["domain · предметная область"]
-        subgraph Rules["Модели и бизнес-правила"]
-            Devices["device · устройства<br/>Device · Lamp · Relay · Speaker · Television"]
-            Update["device · команда и проверка состояния<br/>DeviceUpdate"]
-            Scenarios["scenario · сценарии и действия<br/>Scenario · ScenarioAction"]
-            Runs["scenario · запуски и статусы<br/>ScenarioRun · RunStatus"]
-            Schedules["schedule · расписания и расчёт времени<br/>Schedule · nextOccurrence"]
-            Presets["Предустановленные сценарии<br/>predefinedScenarios"]
-            Presets --> Scenarios
-            Scenarios -->|"команда шага"| Update
-            Update -->|"проверяет и меняет состояние"| Devices
-            Runs -->|"scenarioId"| Scenarios
-            Schedules -->|"scenarioId"| Scenarios
-        end
-        subgraph Contracts["Интерфейсы"]
-            Ports["repository · хранилища<br/>DeviceRepository · ScenarioRepository<br/>RunRepository · ScheduleRepository"]
-            Adapter["adapter · управление устройствами<br/>DeviceAdapter · DeviceCommandResult"]
-        end
-        Ports -->|"принимают и возвращают модели"| Rules
-        Adapter -->|"текущее состояние"| Devices
-        Adapter -->|"команда"| Update
-    end
-    subgraph Infra["infrastructure"]
-        subgraph Storage["sqlite · хранение данных"]
-            Init["Подготовка базы · SqliteDatabase<br/>Flyway и миграция V1"]
-            Schema["Структура таблиц<br/>DeviceSchema · ScenarioSchema<br/>RunSchema · ScheduleSchema"]
-            Impl["Репозитории SQLite<br/>Устройства · сценарии<br/>Запуски · расписания"]
-            Tx["Транзакции записи<br/>SqliteTransaction"]
-            Init -->|"применяет миграцию"| Schema
-            Impl -->|"запись"| Tx
-        end
-        subgraph Adapters["adapter · управление устройствами"]
-            Virtual["VirtualDeviceAdapter<br/>Вычисление нового состояния"]
-        end
-    end
-    Services --> Rules
-    Services --> Ports
-    Registry -->|"выбирает по deviceId"| Adapter
-    Commands -->|"выполняет команду через"| Adapter
-    Virtual -->|"реализует"| Adapter
-    Virtual -->|"applyTo"| Update
-    Config -->|"задаёт адаптер по умолчанию"| Registry
-    Events --> Ports
-    Config -->|"создаёт"| Impl
-    Impl -->|"реализуют"| Ports
-    Config -->|"открывает базу"| Init
-    Schema -->|"создание таблиц и начальных данных"| DB[(SQLite)]
-    Impl -->|"чтение"| DB
-    Tx -->|"фиксация или откат"| DB
+    Client["Android<br/>Jetpack Compose"]:::client -.->|HTTPS / JSON| Backend["Бэкенд<br/>Kotlin и Spring Boot"]:::srv
+    Backend --> DB[("SQLite")]:::infra
+    Backend -.-> ML["Python<br/>ML-сервис"]:::future
+    Backend -.-> External["Внешние<br/>сервисы"]:::future
+    classDef client fill:#E0F2FE,stroke:#0369A1,color:#172033,font-size:18px
+    classDef srv fill:#E0E7FF,stroke:#4338CA,color:#172033,font-size:18px
+    classDef infra fill:#FEF3C7,stroke:#B45309,color:#172033,font-size:18px
+    classDef future fill:#F1F5F9,stroke:#64748B,color:#172033,font-size:18px
 ```
 
-Начните с одного из двух входов в сервисный слой. Стрелки показывают, кто кого вызывает и куда уходит результат. Блок `config` относится к запуску сервера.
+В Docker Compose бэкенд работает в одном контейнере. Файл SQLite и данные для HTTPS и авторизации находятся в постоянном томе. На компьютере порт доступен только через локальный интерфейс.
+
+- **Android:** `app` зависит от `data`. Приложение открывает экран-заглушку; модуль `data` подготовлен для будущей работы с данными и пока не подключён к бэкенду.
+- **Бэкенд:** `server` предоставляет API и координирует выполнение команд; `domain` содержит модели и правила предметной области; `infrastructure` реализует хранение в SQLite. Модуль `domain` не зависит от остальных модулей проекта.
+- **Хранение:** бэкенд сохраняет данные устройств, сценариев, запусков и расписаний в SQLite. Состав таблиц и их связи показаны на [ER-диаграмме](er-diagram.md).
+
+## Зависимости модулей
+
+Читайте стрелку как «использует». На всех схемах синий обозначает `server`, зелёный — `domain`, золотистый — `infrastructure`.
+
+```mermaid
+flowchart TD
+    App["android-app/app"]:::client --> Data["android-app/data"]:::client
+    Server["server"]:::srv --> Infra["infrastructure"]:::infra
+    Infra --> Domain["domain"]:::dom
+    Server --> Domain
+    classDef client fill:#E0F2FE,stroke:#0369A1,color:#172033,font-size:18px
+    classDef srv fill:#E0E7FF,stroke:#4338CA,color:#172033,font-size:18px
+    classDef dom fill:#D1FAE5,stroke:#047857,color:#172033,font-size:18px
+    classDef infra fill:#FEF3C7,stroke:#B45309,color:#172033,font-size:18px
+```
+
+Android и бэкенд собираются в одном репозитории. Клиент будет взаимодействовать с сервером по сети. Общих зависимостей Gradle между ними нет.
+
+**Почему обе стрелки ведут к `domain`?** Сервис вызывает методы интерфейса `ScenarioRepository`, а `SqliteScenarioRepository` реализует этот интерфейс. Контракт определён в `domain`, поэтому сервису не нужно знать SQL.
+
+## Server
+
+У [серверного модуля](../server/src/main/kotlin/smarthome/server) два входа. Запрос клиента проходит проверку доступа. Фоновые задачи обращаются к сервисам напрямую.
+
+```mermaid
+flowchart TD
+    Filter["HTTP-фильтр<br/>ApiAccess"]:::srv --> Http["Контроллеры<br/>REST"]:::srv
+    Http --> Services["Сервисный<br/>слой"]:::srv
+    Jobs["Планировщики<br/>и обработчики"]:::srv --> Services
+    Http --> Reply["Ответ API<br/>или ошибка"]:::srv
+    Services --> Command["Команда<br/>устройству"]:::srv
+    Services --> Events["События<br/>SSE"]:::srv
+    classDef srv fill:#E0E7FF,stroke:#4338CA,color:#172033,font-size:18px
+```
 
 1. **Команда пользователя.** Например, при включении лампы `ApiAccess` проверяет частоту запросов и токен. `DeviceController` разбирает JSON через функции из `RequestBody.kt` и вызывает `DeviceService`. Контроллер преобразует результат в DTO (Data Transfer Object) — объект с полями ответа API. Spring отправляет его клиенту в виде JSON.
 2. **Команда по расписанию.** `WeeklyScheduler` вызывает `ScheduleService`, который инициирует постановку запуска в очередь. `ScenarioRunner` вызывает `ScenarioRunService` для обработки очереди. На шаге включения лампы сервис использует тот же `DeviceCommandService`, что и при ручном управлении.
 
-Например, при запуске сценария `ScenarioRunService` регистрирует запрос через `RunRepository`. Фоновый обработчик `ScenarioRunner` вызывает сервис для обработки очереди. При выполнении шага SQLite сохраняет состояние устройства и прогресс запуска в одной транзакции. После успешной записи подписчики получают обновление через SSE.
+| Где искать | Что происходит |
+|---|---|
+| `config` | При старте Spring открывает базу, создаёт репозитории и назначает виртуальный адаптер по умолчанию. |
+| `ApiAccess` | Фильтр ограничивает частоту запросов и проверяет Bearer-токен. При отказе возвращает 429 или 401 до вызова контроллера. |
+| `service` | `DeviceService` управляет устройствами, `ScenarioService` — описаниями сценариев, `ScenarioRunService` — запусками, `ScheduleService` — расписаниями. |
+| `dto` и `ApiErrors` | Контроллер формирует ответ с данными или без тела. Обработчик ошибок сопоставляет исключения с HTTP-статусами. |
+| `DeviceEvents` | При подключении отправляет снимок устройств, затем передаёт изменения подписчикам по SSE после успешной записи. |
 
-### Как читать блок domain
+## Domain
+
+В [предметной области](../domain/src/main/kotlin/smarthome/domain) начните с блока «Сценарий». Сверху видно, кто ссылается на него. Ниже показано, из чего состоит отдельный шаг.
+
+```mermaid
+flowchart TD
+    Run["Запуск<br/>ScenarioRun"]:::dom -->|scenarioId| Scenario["Сценарий<br/>Scenario"]:::dom
+    Rule["Расписание<br/>Schedule"]:::dom -->|scenarioId| Scenario
+    Scenario --> Step["Действие<br/>ScenarioAction"]:::dom
+    Step -->|deviceId| Device["Устройство<br/>Device"]:::dom
+    Step --> Update["Команда<br/>DeviceUpdate"]:::dom
+    classDef dom fill:#D1FAE5,stroke:#047857,color:#172033,font-size:18px
+```
 
 Начните со сценария «Доброе утро» в [PredefinedScenarios.kt](../domain/src/main/kotlin/smarthome/domain/scenario/PredefinedScenarios.kt). Первый шаг содержит идентификатор лампы и команду включить её с яркостью 80 %. В пакете `device` класс `DeviceUpdate` проверяет, поддерживает ли устройство яркость, и вычисляет новое состояние лампы.
 
@@ -115,7 +97,26 @@ flowchart TD
 
 Пакет `repository` определяет, как работать с хранилищем, а `adapter` — как передать устройству команду и получить результат. Конкретные реализации находятся в `infrastructure`. Сам `domain` не зависит от Spring, SQLite и других модулей проекта.
 
-### Как читать блок infrastructure
+`ScenarioRun` хранит статус `RunStatus` и прогресс конкретного запуска. В пакете `schedule` функция `nextOccurrence` вычисляет ближайшее будущее срабатывание.
+
+| Пакет | Контракты |
+|---|---|
+| `repository` | `DeviceRepository`, `ScenarioRepository`, `RunRepository`, `ScheduleRepository` |
+| `adapter` | `DeviceAdapter` принимает устройство и команду, возвращает `DeviceCommandResult`. |
+
+## Infrastructure
+
+В [модуле инфраструктуры](../infrastructure/src/main/kotlin/smarthome/infrastructure) две ветки ведут к одному файлу SQLite. Flyway готовит структуру базы при старте, а репозитории читают и записывают данные во время работы сервера.
+
+```mermaid
+flowchart TD
+    Init["Подготовка<br/>базы"]:::infra --> Schema["Миграция V1"]:::infra
+    Schema --> DB[("SQLite")]:::infra
+    Repo["Репозитории<br/>SQLite"]:::infra -->|чтение| DB
+    Repo -->|запись| Tx["Транзакция"]:::infra
+    Tx --> DB
+    classDef infra fill:#FEF3C7,stroke:#B45309,color:#172033,font-size:18px
+```
 
 При запуске `SqliteDatabase.open` передаёт Flyway адрес файла базы. Если первая миграция ещё не применена, [V1__Smart_home_schema.kt](../infrastructure/src/main/kotlin/smarthome/infrastructure/sqlite/V1__Smart_home_schema.kt) вызывает функции из четырёх файлов `*Schema.kt`. Таблицы и связи показаны на [ER-диаграмме](er-diagram.md).
 
@@ -125,24 +126,38 @@ flowchart TD
 
 Тип устройства и способ управления разделены. Модели `Lamp`, `Relay`, `Speaker` и `Television` реализуют `Device`. Шаг сценария хранит идентификатор устройства и команду `DeviceUpdate`. При замене адаптера идентификатор остаётся прежним.
 
-Ручная команда из `DeviceService` и шаг из `ScenarioRunService` проходят через `DeviceCommandService`. Реестр выбирает адаптер по идентификатору устройства. Сейчас в конфигурации для всех устройств задан `VirtualDeviceAdapter`. В тестах можно назначить отдельный адаптер конкретной лампе. Привязки существуют только в памяти.
+Ручная команда из `DeviceService` и шаг из `ScenarioRunService` проходят через `DeviceCommandService`. Реестр `DeviceAdapterRegistry` выбирает адаптер по идентификатору устройства. Сейчас в конфигурации для всех устройств задан `VirtualDeviceAdapter`. В тестах можно назначить отдельный адаптер конкретной лампе. Привязки существуют только в памяти.
 
 Виртуальный адаптер вычисляет новое состояние по текущему состоянию и команде. Репозиторий выполняет это вычисление внутри транзакции записи. Если адаптер отклоняет команду, состояние и счётчик выполненных шагов остаются прежними, событие об изменении устройства не отправляется.
 
 Этот порядок рассчитан на локальное вычисление. При добавлении BLE или Zigbee отправку команды и ожидание ответа потребуется вынести за пределы транзакции SQLite.
 
-## Что реализовано
+## Выполнение сценария
 
-В Docker Compose бэкенд работает в одном контейнере. Файл SQLite и данные для HTTPS и авторизации находятся в постоянном томе. На компьютере порт доступен только через локальный интерфейс.
+Что происходит, когда клиент запускает «Доброе утро» через `POST /scenarios/{id}/runs`? Ответ **202 Accepted** означает, что сервер принял запуск. Устройство может ещё не успеть изменить состояние.
 
-- **Android:** `app` зависит от `data`. Приложение открывает экран-заглушку; модуль `data` подготовлен для будущей работы с данными и пока не подключён к бэкенду.
-- **Бэкенд:** `server` предоставляет API и координирует выполнение команд; `domain` содержит модели и правила предметной области; `infrastructure` реализует хранение в SQLite. Модуль `domain` не зависит от остальных модулей проекта.
-- **Хранение:** бэкенд сохраняет данные устройств, сценариев, запусков и расписаний в SQLite. Состав таблиц и их связи показаны на [ER-диаграмме](er-diagram.md).
+```mermaid
+flowchart TD
+    Register["Регистрация запуска"]:::srv
+    Register --> Queue["Снимок шагов и очередь"]:::infra
+    Queue --> Runner["Обработка очереди<br/>и выбор адаптера"]:::srv
+    Runner --> Virtual["Виртуальный адаптер"]:::infra
+    Virtual --> Apply["Яркость лампы 80 %"]:::dom
+    Apply --> Save["Состояние и прогресс<br/>в одной транзакции"]:::infra
+    Save --> Notify["Уведомление по SSE"]:::srv
+    classDef srv fill:#E0E7FF,stroke:#4338CA,color:#172033,font-size:18px
+    classDef dom fill:#D1FAE5,stroke:#047857,color:#172033,font-size:18px
+    classDef infra fill:#FEF3C7,stroke:#B45309,color:#172033,font-size:18px
+```
+
+Например, при запуске сценария `ScenarioRunService` регистрирует запрос через `RunRepository`. Фоновый обработчик `ScenarioRunner` вызывает сервис для обработки очереди. При выполнении шага SQLite сохраняет состояние устройства и прогресс запуска в одной транзакции. После успешной записи подписчики получают обновление через SSE.
+
+Копия шагов защищает уже принятый запуск от последующих правок сценария. После лампы сервис переходит к колонке. Если шаг завершится ошибкой, ранее выполненные шаги останутся в силе.
 
 ## Что планируется
 
 - Подключить Android-приложение к API бэкенда через домашнюю сеть. Сервер уже принимает HTTPS-запросы с Bearer-токеном, однако Android-клиент для них ещё не реализован.
-- Добавить отдельный Python ML-сервис и его клиент в `infrastructure`.
+- Добавить отдельный Python ML-сервис и его HTTP-клиент для обмена JSON в `infrastructure`.
 - Добавить внешние интеграции, в том числе с погодными, музыкальными и LLM-сервисами. Конкретные реализации и выбор поставщиков пока не готовы.
 
-Стрелки между Android-модулями и модулями бэкенда обозначают сетевое взаимодействие, а не зависимость Gradle. [Контракт API](openapi.yaml) описывает интерфейс бэкенда; [документация сервера](server.md) — его настройку и примеры запросов.
+[Контракт API](openapi.yaml) описывает интерфейс бэкенда; [документация сервера](server.md) — его настройку и примеры запросов.
