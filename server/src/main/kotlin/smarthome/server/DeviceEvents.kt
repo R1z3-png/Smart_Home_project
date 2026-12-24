@@ -5,7 +5,7 @@ import org.springframework.http.MediaType
 import org.springframework.scheduling.annotation.Scheduled
 import org.springframework.stereotype.Component
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter
-import smarthome.domain.Device
+import smarthome.domain.device.Device
 import smarthome.domain.repository.DeviceRepository
 import smarthome.server.dto.response
 import smarthome.server.service.DeviceChanges

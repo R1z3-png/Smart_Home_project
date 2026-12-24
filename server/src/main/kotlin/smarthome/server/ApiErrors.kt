@@ -5,10 +5,10 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
-import smarthome.domain.DuplicateSchedule
-import smarthome.domain.InvalidDeviceState
-import smarthome.domain.InvalidScenario
-import smarthome.domain.PredefinedScenarioChange
+import smarthome.domain.device.InvalidDeviceState
+import smarthome.domain.scenario.InvalidScenario
+import smarthome.domain.scenario.PredefinedScenarioChange
+import smarthome.domain.schedule.DuplicateSchedule
 import smarthome.server.service.RunNotCancellable
 import smarthome.server.service.UnknownDevice
 import smarthome.server.service.UnknownRun

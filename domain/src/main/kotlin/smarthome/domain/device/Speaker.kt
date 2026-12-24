@@ -1,7 +1,9 @@
-package smarthome.domain
+package smarthome.domain.device
 
+/** Состояния воспроизведения колонки. */
 enum class Playback { STOPPED, PLAYING, PAUSED }
 
+/** Колонка с громкостью от 0 до 100. При отключённом питании допустимо только состояние STOPPED. */
 data class Speaker(
     override val id: String,
     override val name: String,

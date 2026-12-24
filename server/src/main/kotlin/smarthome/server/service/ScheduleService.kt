@@ -1,9 +1,9 @@
 package smarthome.server.service
 
 import org.springframework.stereotype.Service
-import smarthome.domain.InvalidScenario
-import smarthome.domain.Schedule
 import smarthome.domain.repository.ScheduleRepository
+import smarthome.domain.scenario.InvalidScenario
+import smarthome.domain.schedule.Schedule
 import java.time.DayOfWeek
 import java.time.LocalTime
 

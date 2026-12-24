@@ -1,9 +1,9 @@
 package smarthome.infrastructure.sqlite
 
-import smarthome.domain.DuplicateSchedule
-import smarthome.domain.Schedule
-import smarthome.domain.nextOccurrence
 import smarthome.domain.repository.ScheduleRepository
+import smarthome.domain.schedule.DuplicateSchedule
+import smarthome.domain.schedule.Schedule
+import smarthome.domain.schedule.nextOccurrence
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.ResultSet

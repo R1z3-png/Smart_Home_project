@@ -1,12 +1,14 @@
-package smarthome.domain
+package smarthome.domain.schedule
 
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
 
+/** Часовой пояс для расчёта местного времени расписаний. */
 val homeZone: ZoneId = ZoneId.of("Europe/Moscow")
 
+/** Недельное правило запуска сценария. У отключённого правила нет следующего срабатывания. */
 data class Schedule(
     val id: String,
     val scenarioId: String,
@@ -18,6 +20,7 @@ data class Schedule(
     val timeZone: String = homeZone.id,
 )
 
+/** Возвращает ближайшее срабатывание строго после указанного момента в выбранном часовом поясе. */
 fun nextOccurrence(
     after: Instant,
     time: LocalTime,
@@ -35,4 +38,5 @@ fun nextOccurrence(
     error("No occurrence in a full week")
 }
 
+/** Попытка создать или включить второе активное правило с теми же сценарием, временем и днями. */
 class DuplicateSchedule : RuntimeException()

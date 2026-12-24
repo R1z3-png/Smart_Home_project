@@ -6,8 +6,8 @@ import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.JsonNode
 import com.fasterxml.jackson.databind.ObjectMapper
 import jakarta.servlet.http.HttpServletRequest
-import smarthome.domain.DeviceUpdate
-import smarthome.domain.Playback
+import smarthome.domain.device.DeviceUpdate
+import smarthome.domain.device.Playback
 
 private val reader =
     ObjectMapper()

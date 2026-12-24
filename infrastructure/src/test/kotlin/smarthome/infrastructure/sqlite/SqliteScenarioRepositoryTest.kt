@@ -5,13 +5,13 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import smarthome.domain.DeviceUpdate
-import smarthome.domain.InvalidDeviceState
-import smarthome.domain.Playback
-import smarthome.domain.Scenario
-import smarthome.domain.ScenarioAction
-import smarthome.domain.ScenarioType
-import smarthome.domain.predefinedScenarios
+import smarthome.domain.device.DeviceUpdate
+import smarthome.domain.device.InvalidDeviceState
+import smarthome.domain.device.Playback
+import smarthome.domain.scenario.Scenario
+import smarthome.domain.scenario.ScenarioAction
+import smarthome.domain.scenario.ScenarioType
+import smarthome.domain.scenario.predefinedScenarios
 import java.nio.file.Path
 import java.sql.DriverManager
 

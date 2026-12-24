@@ -2,9 +2,9 @@ package smarthome.infrastructure.adapter.virtual
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
-import smarthome.domain.DeviceUpdate
-import smarthome.domain.Lamp
 import smarthome.domain.adapter.DeviceCommandResult
+import smarthome.domain.device.DeviceUpdate
+import smarthome.domain.device.Lamp
 
 class VirtualDeviceAdapterTest {
     private val adapter = VirtualDeviceAdapter()

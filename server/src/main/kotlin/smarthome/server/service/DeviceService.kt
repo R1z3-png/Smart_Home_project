@@ -1,8 +1,8 @@
 package smarthome.server.service
 
 import org.springframework.stereotype.Service
-import smarthome.domain.Device
-import smarthome.domain.DeviceUpdate
+import smarthome.domain.device.Device
+import smarthome.domain.device.DeviceUpdate
 import smarthome.domain.repository.DeviceRepository
 
 /** Объединяет состояние устройства с названием комнаты для выдачи клиенту. */

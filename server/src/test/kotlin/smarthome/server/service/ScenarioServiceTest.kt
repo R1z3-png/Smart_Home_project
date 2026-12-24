@@ -3,13 +3,13 @@ package smarthome.server.service
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
-import smarthome.domain.DeviceUpdate
-import smarthome.domain.InvalidScenario
-import smarthome.domain.Scenario
-import smarthome.domain.ScenarioAction
-import smarthome.domain.ScenarioSummary
-import smarthome.domain.ScenarioType
+import smarthome.domain.device.DeviceUpdate
 import smarthome.domain.repository.ScenarioRepository
+import smarthome.domain.scenario.InvalidScenario
+import smarthome.domain.scenario.Scenario
+import smarthome.domain.scenario.ScenarioAction
+import smarthome.domain.scenario.ScenarioSummary
+import smarthome.domain.scenario.ScenarioType
 
 class ScenarioServiceTest {
     private val saved = mutableMapOf<String, Scenario>()

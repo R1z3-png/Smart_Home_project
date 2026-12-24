@@ -3,9 +3,9 @@ package smarthome.server.service
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
-import smarthome.domain.Device
-import smarthome.domain.DeviceUpdate
-import smarthome.domain.Relay
+import smarthome.domain.device.Device
+import smarthome.domain.device.DeviceUpdate
+import smarthome.domain.device.Relay
 import smarthome.domain.repository.DeviceRepository
 import smarthome.infrastructure.adapter.virtual.VirtualDeviceAdapter
 

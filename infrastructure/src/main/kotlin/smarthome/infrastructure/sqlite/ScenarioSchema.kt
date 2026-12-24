@@ -1,6 +1,6 @@
 package smarthome.infrastructure.sqlite
 
-import smarthome.domain.predefinedScenarios
+import smarthome.domain.scenario.predefinedScenarios
 import java.sql.Statement
 
 /** Создаёт таблицы сценариев и действий, затем добавляет отсутствующие предустановленные сценарии из domain. */

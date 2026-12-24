@@ -1,6 +1,6 @@
 package smarthome.server.dto
 
-import smarthome.domain.Schedule
+import smarthome.domain.schedule.Schedule
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime

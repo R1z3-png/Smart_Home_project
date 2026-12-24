@@ -1,11 +1,11 @@
 package smarthome.server.dto
 
-import smarthome.domain.Device
-import smarthome.domain.Lamp
-import smarthome.domain.Playback
-import smarthome.domain.Relay
-import smarthome.domain.Speaker
-import smarthome.domain.Television
+import smarthome.domain.device.Device
+import smarthome.domain.device.Lamp
+import smarthome.domain.device.Playback
+import smarthome.domain.device.Relay
+import smarthome.domain.device.Speaker
+import smarthome.domain.device.Television
 import smarthome.server.service.LocatedDevice
 
 /** DTO описывает поля ответа API. Конкретный тип устройства определяет состав вложенного состояния. */

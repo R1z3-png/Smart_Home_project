@@ -3,8 +3,8 @@ package smarthome.infrastructure.sqlite
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import smarthome.domain.DeviceUpdate
-import smarthome.domain.ScenarioAction
+import smarthome.domain.device.DeviceUpdate
+import smarthome.domain.scenario.ScenarioAction
 import java.nio.file.Path
 import java.sql.DriverManager
 

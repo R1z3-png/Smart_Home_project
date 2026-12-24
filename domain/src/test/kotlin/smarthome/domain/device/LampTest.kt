@@ -1,4 +1,4 @@
-package smarthome.domain
+package smarthome.domain.device
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse

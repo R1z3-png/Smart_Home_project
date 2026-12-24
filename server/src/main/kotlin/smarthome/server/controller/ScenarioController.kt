@@ -10,8 +10,8 @@ import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
-import smarthome.domain.InvalidScenario
-import smarthome.domain.ScenarioAction
+import smarthome.domain.scenario.InvalidScenario
+import smarthome.domain.scenario.ScenarioAction
 import smarthome.server.dto.ScenarioResponse
 import smarthome.server.dto.ScenarioSummaryResponse
 import smarthome.server.dto.response

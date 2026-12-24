@@ -1,10 +1,10 @@
 package smarthome.server.service
 
 import org.springframework.stereotype.Service
-import smarthome.domain.Device
-import smarthome.domain.DeviceUpdate
-import smarthome.domain.InvalidDeviceState
 import smarthome.domain.adapter.DeviceCommandResult
+import smarthome.domain.device.Device
+import smarthome.domain.device.DeviceUpdate
+import smarthome.domain.device.InvalidDeviceState
 
 /** Общий путь выполнения ручной команды и шага сценария. */
 @Service

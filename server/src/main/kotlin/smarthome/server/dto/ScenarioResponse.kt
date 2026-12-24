@@ -1,13 +1,13 @@
 package smarthome.server.dto
 
 import com.fasterxml.jackson.annotation.JsonInclude
-import smarthome.domain.ActionType
-import smarthome.domain.Playback
-import smarthome.domain.RunStatus
-import smarthome.domain.Scenario
-import smarthome.domain.ScenarioRun
-import smarthome.domain.ScenarioSummary
-import smarthome.domain.ScenarioType
+import smarthome.domain.device.Playback
+import smarthome.domain.scenario.ActionType
+import smarthome.domain.scenario.RunStatus
+import smarthome.domain.scenario.Scenario
+import smarthome.domain.scenario.ScenarioRun
+import smarthome.domain.scenario.ScenarioSummary
+import smarthome.domain.scenario.ScenarioType
 import java.time.Instant
 
 /** DTO для списка сценариев. Ниже описаны полный сценарий, действия и состояние отдельного запуска. */

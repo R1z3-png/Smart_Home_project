@@ -3,9 +3,9 @@ package smarthome.server.service
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
-import smarthome.domain.InvalidScenario
-import smarthome.domain.Schedule
 import smarthome.domain.repository.ScheduleRepository
+import smarthome.domain.scenario.InvalidScenario
+import smarthome.domain.schedule.Schedule
 import java.time.DayOfWeek
 import java.time.LocalTime
 

@@ -1,5 +1,6 @@
-package smarthome.domain
+package smarthome.domain.device
 
+/** Телевизор с независимо регулируемыми питанием и громкостью от 0 до 100. */
 data class Television(
     override val id: String,
     override val name: String,

@@ -1,5 +1,9 @@
-package smarthome.domain
+package smarthome.domain.scenario
 
+import smarthome.domain.device.DeviceUpdate
+import smarthome.domain.device.Playback
+
+/** Начальные сценарии дома. При первой миграции в базу добавляются отсутствующие определения с постоянными ID. */
 val predefinedScenarios =
     listOf(
         Scenario(

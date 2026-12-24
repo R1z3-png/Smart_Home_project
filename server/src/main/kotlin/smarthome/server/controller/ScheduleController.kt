@@ -10,8 +10,8 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
-import smarthome.domain.InvalidScenario
-import smarthome.domain.homeZone
+import smarthome.domain.scenario.InvalidScenario
+import smarthome.domain.schedule.homeZone
 import smarthome.server.dto.ScheduleResponse
 import smarthome.server.dto.response
 import smarthome.server.readJson

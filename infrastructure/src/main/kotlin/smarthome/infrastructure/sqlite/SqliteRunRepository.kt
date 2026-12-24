@@ -2,13 +2,13 @@ package smarthome.infrastructure.sqlite
 
 import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
-import smarthome.domain.Device
-import smarthome.domain.DeviceUpdate
-import smarthome.domain.InvalidScenario
-import smarthome.domain.RunStatus
-import smarthome.domain.ScenarioAction
-import smarthome.domain.ScenarioRun
+import smarthome.domain.device.Device
+import smarthome.domain.device.DeviceUpdate
 import smarthome.domain.repository.RunRepository
+import smarthome.domain.scenario.InvalidScenario
+import smarthome.domain.scenario.RunStatus
+import smarthome.domain.scenario.ScenarioAction
+import smarthome.domain.scenario.ScenarioRun
 import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.ResultSet

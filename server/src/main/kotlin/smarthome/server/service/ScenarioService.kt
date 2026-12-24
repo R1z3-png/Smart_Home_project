@@ -1,10 +1,10 @@
 package smarthome.server.service
 
 import org.springframework.stereotype.Service
-import smarthome.domain.Scenario
-import smarthome.domain.ScenarioAction
-import smarthome.domain.ScenarioType
 import smarthome.domain.repository.ScenarioRepository
+import smarthome.domain.scenario.Scenario
+import smarthome.domain.scenario.ScenarioAction
+import smarthome.domain.scenario.ScenarioType
 import java.util.UUID
 
 /** Управляет определениями сценариев независимо от HTTP и реализации хранилища. */

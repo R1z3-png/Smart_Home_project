@@ -2,11 +2,11 @@ package smarthome.server.service
 
 import org.slf4j.LoggerFactory
 import org.springframework.stereotype.Service
-import smarthome.domain.InvalidDeviceState
-import smarthome.domain.InvalidScenario
-import smarthome.domain.RunStatus
-import smarthome.domain.ScenarioRun
+import smarthome.domain.device.InvalidDeviceState
 import smarthome.domain.repository.RunRepository
+import smarthome.domain.scenario.InvalidScenario
+import smarthome.domain.scenario.RunStatus
+import smarthome.domain.scenario.ScenarioRun
 import java.time.Instant
 import java.util.UUID
 

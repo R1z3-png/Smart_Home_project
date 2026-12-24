@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RestController
-import smarthome.domain.InvalidScenario
+import smarthome.domain.scenario.InvalidScenario
 import smarthome.server.dto.ScenarioRunResponse
 import smarthome.server.dto.response
 import smarthome.server.readJson

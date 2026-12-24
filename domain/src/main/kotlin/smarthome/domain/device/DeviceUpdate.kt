@@ -1,7 +1,9 @@
-package smarthome.domain
+package smarthome.domain.device
 
+/** Команда недопустима для устройства или его текущего состояния. */
 class InvalidDeviceState : IllegalArgumentException()
 
+/** Частичное изменение состояния. null означает, что значение не задано. Пустая команда запрещена. */
 data class DeviceUpdate(
     val on: Boolean? = null,
     val brightness: Int? = null,
@@ -13,6 +15,7 @@ data class DeviceUpdate(
         if (volume != null && volume !in 0..100 || brightness != null && brightness !in 0..100) throw InvalidDeviceState()
     }
 
+    /** Проверяет совместимость полей команды с типом устройства ещё при сохранении сценария. */
     fun validateFor(device: Device) {
         if (brightness != null && device !is Lamp) throw InvalidDeviceState()
         if (volume != null && device !is Television && device !is Speaker) throw InvalidDeviceState()
@@ -20,6 +23,7 @@ data class DeviceUpdate(
         if (on == false && playback != null && playback != Playback.STOPPED) throw InvalidDeviceState()
     }
 
+    /** Возвращает обновлённую копию устройства. Выключение колонки останавливает воспроизведение. */
     fun applyTo(device: Device): Device {
         validateFor(device)
         val power = on ?: device.on

@@ -49,10 +49,27 @@ flowchart TD
         Commands --> Registry["DeviceAdapterRegistry<br/>Выбор адаптера по deviceId"]
         Config["Конфигурация Spring · config<br/>Сборка компонентов при старте"]
     end
-    subgraph Domain["domain"]
-        Rules["Модели и правила"]
-        Ports["Интерфейсы репозиториев"]
-        Adapter["DeviceAdapter"]
+    subgraph Domain["domain · предметная область"]
+        subgraph Rules["Модели и бизнес-правила"]
+            Devices["device · устройства<br/>Device · Lamp · Relay · Speaker · Television"]
+            Update["device · команда и проверка состояния<br/>DeviceUpdate"]
+            Scenarios["scenario · сценарии и действия<br/>Scenario · ScenarioAction"]
+            Runs["scenario · запуски и статусы<br/>ScenarioRun · RunStatus"]
+            Schedules["schedule · расписания и расчёт времени<br/>Schedule · nextOccurrence"]
+            Presets["Предустановленные сценарии<br/>predefinedScenarios"]
+            Presets --> Scenarios
+            Scenarios -->|"команда шага"| Update
+            Update -->|"проверяет и меняет состояние"| Devices
+            Runs -->|"scenarioId"| Scenarios
+            Schedules -->|"scenarioId"| Scenarios
+        end
+        subgraph Contracts["Интерфейсы"]
+            Ports["repository · хранилища<br/>DeviceRepository · ScenarioRepository<br/>RunRepository · ScheduleRepository"]
+            Adapter["adapter · управление устройствами<br/>DeviceAdapter · DeviceCommandResult"]
+        end
+        Ports -->|"принимают и возвращают модели"| Rules
+        Adapter -->|"текущее состояние"| Devices
+        Adapter -->|"команда"| Update
     end
     subgraph Infra["infrastructure"]
         subgraph Storage["sqlite · хранение данных"]
@@ -72,7 +89,7 @@ flowchart TD
     Registry -->|"выбирает по deviceId"| Adapter
     Commands -->|"выполняет команду через"| Adapter
     Virtual -->|"реализует"| Adapter
-    Virtual --> Rules
+    Virtual -->|"applyTo"| Update
     Config -->|"задаёт адаптер по умолчанию"| Registry
     Events --> Ports
     Config -->|"создаёт"| Impl
@@ -89,6 +106,14 @@ flowchart TD
 2. **Команда по расписанию.** `WeeklyScheduler` вызывает `ScheduleService`, который инициирует постановку запуска в очередь. `ScenarioRunner` вызывает `ScenarioRunService` для обработки очереди. На шаге включения лампы сервис использует тот же `DeviceCommandService`, что и при ручном управлении.
 
 Например, при запуске сценария `ScenarioRunService` регистрирует запрос через `RunRepository`. Фоновый обработчик `ScenarioRunner` вызывает сервис для обработки очереди. При выполнении шага SQLite сохраняет состояние устройства и прогресс запуска в одной транзакции. После успешной записи подписчики получают обновление через SSE.
+
+### Как читать блок domain
+
+Начните со сценария «Доброе утро» в [PredefinedScenarios.kt](../domain/src/main/kotlin/smarthome/domain/scenario/PredefinedScenarios.kt). Первый шаг содержит идентификатор лампы и команду включить её с яркостью 80 %. В пакете `device` класс `DeviceUpdate` проверяет, поддерживает ли устройство яркость, и вычисляет новое состояние лампы.
+
+Запуск и расписание ссылаются на сценарий по `scenarioId`. Стрелки с этой подписью показывают логическую связь по идентификатору. Они не требуют загрузки полного сценария или наличия внешнего ключа в БД.
+
+Пакет `repository` определяет, как работать с хранилищем, а `adapter` — как передать устройству команду и получить результат. Конкретные реализации находятся в `infrastructure`. Сам `domain` не зависит от Spring, SQLite и других модулей проекта.
 
 ### Как читать блок infrastructure
 

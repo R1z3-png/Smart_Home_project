@@ -1,10 +1,10 @@
 package smarthome.infrastructure.adapter.virtual
 
-import smarthome.domain.Device
-import smarthome.domain.DeviceUpdate
-import smarthome.domain.InvalidDeviceState
 import smarthome.domain.adapter.DeviceAdapter
 import smarthome.domain.adapter.DeviceCommandResult
+import smarthome.domain.device.Device
+import smarthome.domain.device.DeviceUpdate
+import smarthome.domain.device.InvalidDeviceState
 
 /** Имитирует устройство в памяти. Сохранение результата остаётся за репозиторием. */
 class VirtualDeviceAdapter : DeviceAdapter {

@@ -1,5 +1,6 @@
-package smarthome.domain
+package smarthome.domain.device
 
+/** Реле поддерживает только включение и выключение. */
 data class Relay(
     override val id: String,
     override val name: String,
